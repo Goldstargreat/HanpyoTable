@@ -85,15 +85,15 @@ public class DataInitializer implements ApplicationRunner {
                 new Student("2405110077", "강수아", "디자인·건축공학부", 2, "재학", "sua@koreatech.ac.kr")));
         List<Course> c = courseRepository.saveAll(List.of(
                 new Course("CSE201", "자료구조", "홍길동", 3, 40, "월 10:00-12:50"),
-                new Course("CSE302", "운영체제", "이순신", 3, 35, "화 13:00-15:50"),
+                new Course("CSE302", "운영체제", "이순신", 3, 35, "화 16:00-18:50"),
                 new Course("BUS101", "경영학원론", "신사임당", 3, 60, "수 15:00-17:50"),
                 new Course("MAT210", "선형대수", "정약용", 3, 45, "목 09:00-11:50"),
-                new Course("GEN100", "대학글쓰기", "세종", 2, 30, "금 10:00-11:50"),
+                new Course("GEN100", "대학글쓰기", "세종", 2, 30, "수 13:00-14:50"),
                 new Course("EEE220", "회로이론", "장영실", 3, 40, "월 13:00-15:50"),
                 new Course("EEE210", "디지털논리회로", "최무선", 3, 40, "화 09:00-11:50"),
                 new Course("EEE240", "전자기학", "이천", 3, 40, "수 09:00-11:50"),
                 new Course("EEE310", "신호및시스템", "김정호", 3, 35, "목 13:00-15:50"),
-                new Course("EEE330", "전자회로", "장영실", 3, 35, "월 16:00-18:50"),
+                new Course("EEE330", "전자회로", "장영실", 3, 35, "화 13:00-15:50"),
                 new Course("EEE320", "마이크로프로세서", "최무선", 3, 30, "금 13:00-15:50")));
 
         Object[][] pairs = {
