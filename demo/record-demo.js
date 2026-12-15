@@ -23,8 +23,8 @@ const GAEUL = {
   studentNo: '2501110312', name: '차가을', dept: '전기·전자·통신공학부', year: '1', email: 'gaeul@koreatech.ac.kr',
   username: 'gaeul', password: 'gaeul2025', birth: '060812', genderCode: '4', phone: '01020251214',
 }
-const COURSES = ['회로이론', '전자회로', '디지털논리회로', '전자기학', '신호및시스템', '선형대수', '대학글쓰기']
-const GRADES = { 회로이론: 'A+', 전자회로: 'B0', 디지털논리회로: 'A0', 전자기학: 'B+', 신호및시스템: 'A0', 선형대수: 'B+', 대학글쓰기: 'A+' }
+const COURSES = ['회로이론', '기초회로실험', '전자회로', '디지털논리회로', '전자기학', '신호및시스템', '선형대수', '대학글쓰기']
+const GRADES = { 회로이론: 'A+', 기초회로실험: 'A0', 전자회로: 'B0', 디지털논리회로: 'A0', 전자기학: 'B+', 신호및시스템: 'A0', 선형대수: 'B+', 대학글쓰기: 'A+' }
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -178,7 +178,7 @@ async function logout(page) {
 
     await page.getByRole('button', { name: /수강 신청/ }).first().click()
     await pause(800)
-    await caption(page, '④ 수강 신청 — 전자 전공 과목 위주로 20학점', 1500)
+    await caption(page, '④ 수강 신청 — 전자 전공 과목 위주로 21학점 (최대 학점)', 1500)
     for (const name of COURSES) {
       const row = page.getByRole('row', { name: new RegExp(name) })
       await row.scrollIntoViewIfNeeded()
