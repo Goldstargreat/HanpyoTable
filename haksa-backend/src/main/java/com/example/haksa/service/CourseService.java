@@ -76,8 +76,8 @@ public class CourseService {
 
     private void checkTime(String time) {
         LectureTime t = LectureTime.parse(time);
-        if (t == null || t.startMinutes() >= t.endMinutes()) {
-            throw BusinessException.badRequest("강의 종료시각은 시작시각보다 늦어야 합니다.");
+        if (t == null || !t.isPeriodAligned()) {
+            throw BusinessException.badRequest("강의시간은 교시 단위여야 합니다. (1교시 09:00 시작, 수업 50분·쉬는 시간 10분, 예: 월 09:00-10:50)");
         }
     }
 

@@ -22,7 +22,7 @@ public record CourseRequest(
         int capacity,
 
         @NotBlank(message = "강의시간을 입력하세요.")
-        @Pattern(regexp = LectureTime.REGEX, message = "강의시간은 '월수 10:30-11:45' 형식으로 입력하세요.")
+        @Pattern(regexp = LectureTime.REGEX, message = "강의시간은 교시 단위로 입력하세요. (예: 월 09:00-10:50, 한 교시 = 수업 50분 + 쉬는 시간 10분)")
         String time
 ) {
 }

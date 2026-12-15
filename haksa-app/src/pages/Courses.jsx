@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Modal from '../components/Modal.jsx'
 import { useStore } from '../store.jsx'
-import { parseTime } from '../components/TimetableGrid.jsx'
+import { parseTime, periodLabel, periodStart, periodEnd, FIRST_PERIOD_START, LAST_PERIOD } from '../components/TimetableGrid.jsx'
 
 const DAYS = ['월', '화', '수', '목', '금', '토']
 const toHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
@@ -41,7 +41,7 @@ export default function Courses() {
                 <td><b>{c.name}</b></td>
                 <td>{c.professor}</td>
                 <td className="num">{c.credits}</td>
-                <td>{c.time}</td>
+                <td>{c.time}{periodLabel(parseTime(c.time)) && <span className="muted small"> ({periodLabel(parseTime(c.time))})</span>}</td>
                 <td className="num"><span className={n >= c.capacity ? 'full' : ''}>{n} / {c.capacity}</span></td>
                 <td className="actions">
                   <button className="btn small" onClick={() => setEditing(c)}>수정</button>
@@ -70,11 +70,13 @@ export default function Courses() {
 function CourseForm({ initial, existing, enrolledCount, onClose, onSave }) {
   const [f, setF] = useState(initial)
   const [err, setErr] = useState('')
-  // 강의시간은 요일 + 시작/종료 시각으로 입력받아 "월수 10:30-11:45" 로 저장
+  // 강의시간은 요일 + 시작 교시 + 연속 교시 수로 입력받아 "월 13:00-15:50" 로 저장
+  // (1교시 09:00 시작, 수업 50분 + 쉬는 시간 10분)
   const t0 = parseTime(initial.time)
   const [days, setDays] = useState(t0?.days ?? [])
-  const [start, setStart] = useState(t0 ? toHHMM(t0.start) : '09:00')
-  const [end, setEnd] = useState(t0 ? toHHMM(t0.end) : '10:15')
+  const [first, setFirst] = useState(t0 ? Math.min(LAST_PERIOD, Math.max(1, Math.floor((t0.start - FIRST_PERIOD_START) / 60) + 1)) : 1)
+  const [count, setCount] = useState(t0 ? Math.min(4, Math.max(1, Math.round((t0.end - t0.start + 10) / 60))) : Number(initial.credits) || 3)
+  const maxCount = Math.min(4, LAST_PERIOD - first + 1)
   const toggleDay = (d) => setDays(days.includes(d) ? days.filter((x) => x !== d) : DAYS.filter((x) => x === d || days.includes(x)))
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
 
@@ -87,8 +89,8 @@ function CourseForm({ initial, existing, enrolledCount, onClose, onSave }) {
     if (!(capacity > 0)) return setErr('정원은 1명 이상이어야 합니다.')
     if (capacity < enrolledCount) return setErr(`현재 수강인원(${enrolledCount}명)보다 정원을 작게 할 수 없습니다.`)
     if (days.length === 0) return setErr('강의 요일을 하나 이상 선택하세요.')
-    if (!start || !end || start >= end) return setErr('강의 종료시각은 시작시각보다 늦어야 합니다.')
-    const time = `${days.join('')} ${start}-${end}`
+    const n = Math.min(count, maxCount)
+    const time = `${days.join('')} ${toHHMM(periodStart(first))}-${toHHMM(periodEnd(first, n))}`
     const res = await onSave({ ...f, code, name: f.name.trim(), professor: f.professor.trim(), credits: Number(f.credits), capacity, time })
     if (!res.ok) setErr(res.message)
   }
@@ -107,10 +109,20 @@ function CourseForm({ initial, existing, enrolledCount, onClose, onSave }) {
             {DAYS.map((d) => (
               <button type="button" key={d} className={days.includes(d) ? 'day on' : 'day'} onClick={() => toggleDay(d)}>{d}</button>
             ))}
-            <input type="time" step="300" value={start} onChange={(e) => setStart(e.target.value)} aria-label="시작 시각" />
-            <span>~</span>
-            <input type="time" step="300" value={end} onChange={(e) => setEnd(e.target.value)} aria-label="종료 시각" />
+            <select value={first} onChange={(e) => setFirst(Number(e.target.value))} aria-label="시작 교시">
+              {Array.from({ length: LAST_PERIOD }, (_, i) => i + 1).map((p) => (
+                <option key={p} value={p}>{p}교시 ({toHHMM(periodStart(p))})</option>
+              ))}
+            </select>
+            <select value={Math.min(count, maxCount)} onChange={(e) => setCount(Number(e.target.value))} aria-label="연속 교시 수">
+              {Array.from({ length: maxCount }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>{n}시간{n > 1 ? ' 연강' : ''}</option>
+              ))}
+            </select>
           </div>
+          <p className="muted small">
+            {toHHMM(periodStart(first))} ~ {toHHMM(periodEnd(first, Math.min(count, maxCount)))} · 한 교시는 수업 50분 + 쉬는 시간 10분
+          </p>
         </div>
         {err && <p className="error">{err}</p>}
         <div className="form-actions">

@@ -1,8 +1,22 @@
-/** 강의시간 "월수 10:30-11:45" → { days: ['월','수'], start: 630, end: 705 } (형식이 다르면 null) */
+/** 강의시간 "월수 09:00-10:50" → { days: ['월','수'], start: 540, end: 650 } (형식이 다르면 null) */
 export function parseTime(text) {
   const m = /^([월화수목금토]+) (\d{2}):(\d{2})-(\d{2}):(\d{2})$/.exec((text ?? '').trim())
   if (!m) return null
   return { days: [...m[1]], start: +m[2] * 60 + +m[3], end: +m[4] * 60 + +m[5] }
+}
+
+// 교시: 1교시 09:00 시작, 수업 50분 + 쉬는 시간 10분
+export const FIRST_PERIOD_START = 9 * 60
+export const LAST_PERIOD = 13
+export const periodStart = (p) => FIRST_PERIOD_START + (p - 1) * 60
+export const periodEnd = (p, count) => periodStart(p) + (count - 1) * 60 + 50
+const periodOf = (min) => Math.floor((min - FIRST_PERIOD_START) / 60) + 1
+/** { start, end } → "5~7교시" (교시 규칙에 안 맞으면 '') */
+export function periodLabel(t) {
+  if (!t || t.start % 60 !== 0 || t.end % 60 !== 50 || t.start < FIRST_PERIOD_START) return ''
+  const a = periodOf(t.start)
+  const b = periodOf(t.end)
+  return a === b ? `${a}교시` : `${a}~${b}교시`
 }
 
 const WEEK = ['월', '화', '수', '목', '금', '토']
@@ -41,7 +55,10 @@ export default function TimetableGrid({ items, emptyText = '신청한 과목이 
 
         <div className="tt-times" style={{ height: slots * ROW_PX }}>
           {hours.map((h) => (
-            <div key={h} className="tt-hour" style={{ top: ((h - from) / 30) * ROW_PX }}>{hhmm(h)}</div>
+            <div key={h} className="tt-hour" style={{ top: ((h - from) / 30) * ROW_PX }}>
+              {h >= FIRST_PERIOD_START && <b>{periodOf(h)}교시</b>}
+              {hhmm(h)}
+            </div>
           ))}
         </div>
         {days.map((d) => (
@@ -60,7 +77,7 @@ export default function TimetableGrid({ items, emptyText = '신청한 과목이 
               >
                 <b>{b.course.name}</b>
                 <span>{b.course.professor}</span>
-                <span>{hhmm(b.t.start)}~{hhmm(b.t.end)}</span>
+                <span>{periodLabel(b.t) && `${periodLabel(b.t)} · `}{hhmm(b.t.start)}~{hhmm(b.t.end)}</span>
                 {b.grade && <span className="tt-grade">{b.grade}</span>}
               </div>
             ))}
