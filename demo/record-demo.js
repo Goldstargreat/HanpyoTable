@@ -26,6 +26,13 @@ const GAEUL = {
 const COURSES = ['회로이론', '기초회로실험', '전자회로', '디지털논리회로', '전자기학', '신호및시스템', '선형대수', '대학글쓰기']
 const GRADES = { 회로이론: 'A+', 기초회로실험: 'A0', 전자회로: 'B0', 디지털논리회로: 'A0', 전자기학: 'B+', 신호및시스템: 'A0', 선형대수: 'B+', 대학글쓰기: 'A+' }
 
+// 같은 학부 2·3·4학년 예시 학생 (README의 개발 DB 시험 계정)
+const SENIORS = [
+  { year: 2, name: '윤서준', username: 'seojun', password: 'seojun2024' },
+  { year: 3, name: '한지우', username: 'jiwoo', password: 'jiwoo2023' },
+  { year: 4, name: '오민재', username: 'minjae', password: 'minjae2022' },
+]
+
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /** 화면 아래 자막 */
@@ -180,7 +187,7 @@ async function logout(page) {
     await pause(800)
     await caption(page, '④ 수강 신청 — 전자 전공 과목 위주로 21학점 (최대 학점)', 1500)
     for (const name of COURSES) {
-      const row = page.getByRole('row', { name: new RegExp(name) })
+      const row = page.getByRole('row', { name: new RegExp('^' + name + '\\s*[A-Z]{3}\\d{3}') })
       await row.scrollIntoViewIfNeeded()
       await row.getByRole('button', { name: '신청' }).click()
       await row.getByRole('button', { name: '신청 취소' }).waitFor()
@@ -202,7 +209,7 @@ async function logout(page) {
     await pause(1000)
     const courseSelect = page.locator('.toolbar select')
     for (const [name, grade] of Object.entries(GRADES)) {
-      const value = await courseSelect.locator('option', { hasText: name }).getAttribute('value')
+      const value = await courseSelect.locator('option', { hasText: new RegExp(' ' + name + ' \\(') }).getAttribute('value')
       await courseSelect.selectOption(value)
       await caption(page, name + ' — 차가을 ' + grade, 900)
       const row = page.getByRole('row', { name: new RegExp(GAEUL.name) })
@@ -218,6 +225,18 @@ async function logout(page) {
     await login(page, GAEUL.username, GAEUL.password)
     await page.getByRole('button', { name: /내 성적/ }).click()
     await caption(page, '과목별 성적과 평점(4.5 만점)이 자동으로 계산됩니다', 3500)
+    await logout(page)
+
+    // ===== 7. 같은 학부 2·3·4학년 =====
+    await caption(page, '⑨ 같은 전기·전자·통신공학부 선배들 — 학년마다 듣는 전공이 달라집니다', 1500)
+    for (const s of SENIORS) {
+      await login(page, s.username, s.password)
+      await page.getByRole('button', { name: /내 시간표/ }).click()
+      await caption(page, s.year + '학년 ' + s.name + ' — 시간표', 2800)
+      await page.getByRole('button', { name: /내 성적/ }).click()
+      await caption(page, s.year + '학년 ' + s.name + ' — 성적', 2300)
+      await logout(page)
+    }
 
     await caption(page, '한표 — 한국기술교육대학교 학사관리', 2500)
   } catch (e) {
