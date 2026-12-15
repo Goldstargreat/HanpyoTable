@@ -1,0 +1,21 @@
+# 의존성·빌드 결과
+node_modules/
+haksa-app/build/
+haksa-backend/build/
+haksa-backend/.gradle/
+target/
+
+# IDE (공유 실행 구성은 올림)
+.idea/*
+!.idea/runConfigurations/
+haksa-backend/.idea/*
+!haksa-backend/.idea/runConfigurations/
+*.iml
+.vscode/
+
+# 로컬 도구·로그
+.claude/
+*.log
+dev-sms-outbox.txt
+.env
+.env.*

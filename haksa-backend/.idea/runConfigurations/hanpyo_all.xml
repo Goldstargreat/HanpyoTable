@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="한표 전체 실행" type="CompoundRunConfigurationType">
+    <toRun name="haksa-backend (Spring Boot)" type="SpringBootApplicationConfigurationType" />
+    <toRun name="haksa-app (npm start)" type="js.build_tools.npm" />
+    <method v="2" />
+  </configuration>
+</component>

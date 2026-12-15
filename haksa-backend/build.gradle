@@ -1,0 +1,48 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.2.0'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.example'
+version = '0.0.1-SNAPSHOT'
+description = '한표 - 한국기술교육대학교 학사관리 백엔드'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+
+	// Oracle: 19.x 드라이버가 11g XE ~ 23ai 까지 지원
+	runtimeOnly 'com.oracle.database.jdbc:ojdbc10:19.33.0.0'
+	runtimeOnly 'com.oracle.database.nls:orai18n:19.33.0.0'
+	// Oracle 19 미만(11g XE)용 Hibernate 방언 OracleLegacyDialect
+	implementation 'org.hibernate.orm:hibernate-community-dialects'
+
+	// 테스트는 메모리 DB로 실행
+	testRuntimeOnly 'com.h2database:h2'
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+// 실행 jar 하나만 만듦 (plain jar 생략)
+tasks.named('jar') {
+	enabled = false
+}
