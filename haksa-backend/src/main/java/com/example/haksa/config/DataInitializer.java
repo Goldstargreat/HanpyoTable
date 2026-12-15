@@ -93,7 +93,7 @@ public class DataInitializer implements ApplicationRunner {
                 new Course("EEE210", "디지털논리회로", "최무선", 3, 40, "화 09:00-11:50"),
                 new Course("EEE240", "전자기학", "이천", 3, 40, "수 09:00-11:50"),
                 new Course("EEE310", "신호및시스템", "김정호", 3, 35, "목 13:00-15:50"),
-                new Course("EEE330", "전자회로", "장영실", 3, 35, "월 14:00-16:50"),
+                new Course("EEE330", "전자회로", "장영실", 3, 35, "월 16:00-18:50"),
                 new Course("EEE320", "마이크로프로세서", "최무선", 3, 30, "금 13:00-15:50")));
 
         Object[][] pairs = {
