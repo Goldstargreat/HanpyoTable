@@ -4,7 +4,7 @@ export const DEPARTMENTS = ['기계공학부', '메카트로닉스공학부', '�
 export const STATUSES = ['재학', '휴학', '졸업', '제적', '중퇴']
 export const GRADES = ['A+', 'A0', 'B+', 'B0', 'C+', 'C0', 'D+', 'D0', 'F']
 export const GRADE_POINTS = { 'A+': 4.5, A0: 4.0, 'B+': 3.5, B0: 3.0, 'C+': 2.5, C0: 2.0, 'D+': 1.5, D0: 1.0, F: 0 }
-export const MAX_CREDITS = 21
+export const MAX_CREDITS = 25
 
 export class ApiError extends Error {
   constructor(status, message) {

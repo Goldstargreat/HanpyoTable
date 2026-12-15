@@ -85,7 +85,8 @@ public class DataInitializer implements ApplicationRunner {
                 new Student("2405110077", "강수아", "디자인·건축공학부", 2, "재학", "sua@koreatech.ac.kr"),
                 new Student("2401110215", "윤서준", "전기·전자·통신공학부", 2, "재학", "seojun@koreatech.ac.kr"),
                 new Student("2301110128", "한지우", "전기·전자·통신공학부", 3, "재학", "jiwoo@koreatech.ac.kr"),
-                new Student("2201110047", "오민재", "전기·전자·통신공학부", 4, "재학", "minjae@koreatech.ac.kr")));
+                new Student("2201110047", "오민재", "전기·전자·통신공학부", 4, "재학", "minjae@koreatech.ac.kr"),
+                new Student("2501110312", "차가을", "전기·전자·통신공학부", 1, "재학", "gaeul@koreatech.ac.kr")));
         List<Course> c = courseRepository.saveAll(List.of(
                 new Course("CSE201", "자료구조", "홍길동", 3, 40, "금 09:00-11:50"),
                 new Course("CSE302", "운영체제", "이순신", 3, 35, "화 16:00-18:50"),
@@ -110,7 +111,10 @@ public class DataInitializer implements ApplicationRunner {
                 new Course("EEE440", "임베디드시스템", "최무선", 3, 30, "목 13:00-15:50"),
                 new Course("EEE490", "캡스톤디자인", "장영실", 3, 25, "금 09:00-12:50"),
                 // 1학년 전공 기초
-                new Course("EEE110", "C프로그래밍", "홍길동", 3, 40, "금 09:00-11:50")));
+                new Course("EEE110", "C프로그래밍", "홍길동", 3, 40, "금 09:00-11:50"),
+                // 1학년 프로그래밍
+                new Course("EEE120", "Java프로그래밍", "허준", 3, 40, "목 13:00-15:50"),
+                new Course("EEE130", "Python프로그래밍", "김만덕", 3, 40, "금 13:00-15:50")));
 
         Object[][] pairs = {
                 {0, 0, "A+"}, {0, 1, "B+"}, {0, 3, "A0"}, {0, 4, null},
@@ -124,6 +128,8 @@ public class DataInitializer implements ApplicationRunner {
                 {7, 12, "A+"}, {7, 13, "A+"}, {7, 9, "A0"}, {7, 14, "B+"}, {7, 8, "A0"}, {7, 10, "A+"},
                 // 오민재(4학년)
                 {8, 15, "B+"}, {8, 16, "A0"}, {8, 14, "B+"}, {8, 17, "B0"}, {8, 18, "A+"}, {8, 19, "A+"},
+                // 차가을(1학년) - 회로이론, 기초회로실험, 전자회로, 디지털논리회로, 전자기학, C프로그래밍, 선형대수, Java프로그래밍, Python프로그래밍 (25학점)
+                {9, 5, "A+"}, {9, 11, "A0"}, {9, 9, "B0"}, {9, 6, "A0"}, {9, 7, "B+"}, {9, 20, "A0"}, {9, 3, "B+"}, {9, 21, "A+"}, {9, 22, "A0"},
         };
         for (Object[] p : pairs) {
             Enrollment e = new Enrollment(s.get((int) p[0]), c.get((int) p[1]));

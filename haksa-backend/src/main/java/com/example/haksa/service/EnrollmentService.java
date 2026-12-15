@@ -21,7 +21,7 @@ import java.util.Set;
 public class EnrollmentService {
 
     /** 학기당 최대 신청 학점 */
-    public static final int MAX_CREDITS = 21;
+    public static final int MAX_CREDITS = 25;
     public static final Set<String> GRADES = Set.of("A+", "A0", "B+", "B0", "C+", "C0", "D+", "D0", "F");
 
     private final EnrollmentRepository enrollmentRepository;
