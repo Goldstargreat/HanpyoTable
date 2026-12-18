@@ -9,6 +9,7 @@ import Timetable from './pages/Timetable.jsx'
 import Grades from './pages/Grades.jsx'
 import MyGrades from './pages/MyGrades.jsx'
 import PasswordModal from './components/PasswordModal.jsx'
+import StudentPhoto from './components/StudentPhoto.jsx'
 
 const ADMIN_MENUS = [
   { key: 'dashboard', label: '대시보드', icon: '📊', Comp: Dashboard },
@@ -42,6 +43,7 @@ function Shell() {
       <aside className="sidebar">
         <div className="brand"><span className="app-logo small-logo">한표</span><small>한국기술교육대학교 학사관리</small></div>
         <div className="userbox">
+          {!isAdmin && <StudentPhoto studentNo={me.username} name={me.name} size={56} />}
           <div className="user-name">{me.name}</div>
           <div className="user-meta">{isAdmin ? '관리자' : `학생 · ${me.username}`}</div>
           <div className="user-actions">

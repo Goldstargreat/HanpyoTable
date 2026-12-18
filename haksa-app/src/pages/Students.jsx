@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Modal from '../components/Modal.jsx'
+import StudentPhoto from '../components/StudentPhoto.jsx'
 import { DEPARTMENTS, STATUSES, calcGpa, fmtGpa, useStore } from '../store.jsx'
 
 const EMPTY = { studentNo: '', name: '', dept: DEPARTMENTS[0], year: 1, status: '재학', email: '' }
@@ -42,7 +43,12 @@ export default function Students() {
             return (
               <tr key={s.id} className="clickable" onClick={() => setDetail(s)}>
                 <td>{s.studentNo}</td>
-                <td><b>{s.name}</b></td>
+                <td>
+                  <span className="name-with-photo">
+                    <StudentPhoto studentNo={s.studentNo} name={s.name} size={28} />
+                    <b>{s.name}</b>
+                  </span>
+                </td>
                 <td>{s.dept}</td>
                 <td>{s.year}학년</td>
                 <td><span className={`badge st-${s.status}`}>{s.status}</span></td>
@@ -117,7 +123,10 @@ function StudentDetail({ student, onClose }) {
 
   return (
     <Modal title={`${student.name} (${student.studentNo})`} onClose={onClose}>
-      <p className="muted">{student.dept} · {student.year}학년 · {student.status} · {student.email || '이메일 없음'}</p>
+      <div className="detail-profile">
+        <StudentPhoto studentNo={student.studentNo} name={student.name} size={88} />
+        <p className="muted">{student.dept} · {student.year}학년 · {student.status} · {student.email || '이메일 없음'}</p>
+      </div>
       <div className="detail-stats">
         <div><span>수강 과목</span><b>{rows.length}</b></div>
         <div><span>신청 학점</span><b>{totalCredits}</b></div>
