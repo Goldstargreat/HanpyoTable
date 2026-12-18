@@ -1,130 +1,212 @@
 import { useState } from 'react'
 import Modal from '../components/Modal.jsx'
+import { CREDIT_OPTIONS } from '../constants.js'
 import { useStore } from '../store.jsx'
-import { parseTime, periodLabel, periodStart, periodEnd, FIRST_PERIOD_START, LAST_PERIOD } from '../components/TimetableGrid.jsx'
+import { toHHMM } from '../utils/format.js'
+import { DAYS, LAST_PERIOD, parseTime, periodEnd, periodLabel, periodOf, periodStart } from '../utils/lectureTime.js'
 
-const DAYS = ['월', '화', '수', '목', '금', '토']
-const toHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+const EMPTY_COURSE = { code: '', name: '', professor: '', credits: 3, capacity: 40, time: '' }
+const MAX_PERIOD_COUNT = 4 // 최대 연강 시간
 
-const EMPTY = { code: '', name: '', professor: '', credits: 3, capacity: 40, time: '' }
+/** 1부터 n까지의 배열. 예) range(3) → [1, 2, 3] */
+function range(n) {
+  const numbers = []
+  for (let i = 1; i <= n; i++) numbers.push(i)
+  return numbers
+}
 
+/** 값을 min ~ max 사이로 맞춘다. */
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value))
+}
+
+/** 관리자: 과목 목록 / 개설 / 수정 / 삭제 */
 export default function Courses() {
   const { state, dispatch } = useStore()
-  const [q, setQ] = useState('')
-  const [editing, setEditing] = useState(null)
+  const [keyword, setKeyword] = useState('')
+  const [editingCourse, setEditingCourse] = useState(null)
 
-  const list = state.courses
-    .filter((c) => c.name.includes(q) || c.code.toLowerCase().includes(q.toLowerCase()) || c.professor.includes(q))
+  const lowerKeyword = keyword.toLowerCase()
+  const filteredCourses = state.courses
+    .filter((course) =>
+      course.name.includes(keyword)
+      || course.code.toLowerCase().includes(lowerKeyword)
+      || course.professor.includes(keyword))
     .sort((a, b) => a.code.localeCompare(b.code))
 
-  const remove = (c) => {
-    if (window.confirm(`'${c.name}' 과목을 삭제할까요? 해당 과목의 수강·성적 기록도 함께 삭제됩니다.`)) dispatch({ type: 'deleteCourse', id: c.id })
+  const removeCourse = (course) => {
+    if (window.confirm(`'${course.name}' 과목을 삭제할까요? 해당 과목의 수강·성적 기록도 함께 삭제됩니다.`)) {
+      dispatch({ type: 'deleteCourse', id: course.id })
+    }
+  }
+
+  const saveCourse = async (course) => {
+    const result = await dispatch({ type: 'saveCourse', payload: course }, { silent: true })
+    if (result.ok) setEditingCourse(null)
+    return result
   }
 
   return (
     <section className="card">
       <div className="toolbar">
-        <input placeholder="과목명, 코드, 교수명 검색" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input placeholder="과목명, 코드, 교수명 검색" value={keyword} onChange={(event) => setKeyword(event.target.value)} />
         <div className="spacer" />
-        <button className="btn primary" onClick={() => setEditing(EMPTY)}>+ 과목 개설</button>
+        <button className="btn primary" onClick={() => setEditingCourse(EMPTY_COURSE)}>+ 과목 개설</button>
       </div>
       <table>
         <thead>
-          <tr><th>과목코드</th><th>과목명</th><th>담당교수</th><th className="num">학점</th><th>강의시간</th><th className="num">수강인원</th><th /></tr>
+          <tr>
+            <th>과목코드</th><th>과목명</th><th>담당교수</th><th className="num">학점</th>
+            <th>강의시간</th><th className="num">수강인원</th><th />
+          </tr>
         </thead>
         <tbody>
-          {list.map((c) => {
-            const n = c.enrolledCount
+          {filteredCourses.map((course) => {
+            const period = periodLabel(parseTime(course.time))
+            const isFull = course.enrolledCount >= course.capacity
             return (
-              <tr key={c.id}>
-                <td>{c.code}</td>
-                <td><b>{c.name}</b></td>
-                <td>{c.professor}</td>
-                <td className="num">{c.credits}</td>
-                <td>{c.time}{periodLabel(parseTime(c.time)) && <span className="muted small"> ({periodLabel(parseTime(c.time))})</span>}</td>
-                <td className="num"><span className={n >= c.capacity ? 'full' : ''}>{n} / {c.capacity}</span></td>
+              <tr key={course.id}>
+                <td>{course.code}</td>
+                <td><b>{course.name}</b></td>
+                <td>{course.professor}</td>
+                <td className="num">{course.credits}</td>
+                <td>
+                  {course.time}
+                  {period && <span className="muted small"> ({period})</span>}
+                </td>
+                <td className="num">
+                  <span className={isFull ? 'full' : ''}>{course.enrolledCount} / {course.capacity}</span>
+                </td>
                 <td className="actions">
-                  <button className="btn small" onClick={() => setEditing(c)}>수정</button>
-                  <button className="btn small danger" onClick={() => remove(c)}>삭제</button>
+                  <button className="btn small" onClick={() => setEditingCourse(course)}>수정</button>
+                  <button className="btn small danger" onClick={() => removeCourse(course)}>삭제</button>
                 </td>
               </tr>
             )
           })}
-          {list.length === 0 && <tr><td colSpan={7} className="empty">과목이 없습니다.</td></tr>}
+          {filteredCourses.length === 0 && <tr><td colSpan={7} className="empty">과목이 없습니다.</td></tr>}
         </tbody>
       </table>
 
-      {editing && (
+      {editingCourse && (
         <CourseForm
-          initial={editing}
-          existing={state.courses}
-          enrolledCount={editing.enrolledCount ?? 0}
-          onClose={() => setEditing(null)}
-          onSave={async (c) => { const r = await dispatch({ type: 'saveCourse', payload: c }, { silent: true }); if (r.ok) setEditing(null); return r }}
+          initial={editingCourse}
+          courses={state.courses}
+          enrolledCount={editingCourse.enrolledCount ?? 0}
+          onClose={() => setEditingCourse(null)}
+          onSave={saveCourse}
         />
       )}
     </section>
   )
 }
 
-function CourseForm({ initial, existing, enrolledCount, onClose, onSave }) {
-  const [f, setF] = useState(initial)
-  const [err, setErr] = useState('')
-  // 강의시간은 요일 + 시작 교시 + 연속 교시 수로 입력받아 "월 13:00-15:50" 로 저장
-  // (1교시 09:00 시작, 수업 50분 + 쉬는 시간 10분)
-  const t0 = parseTime(initial.time)
-  const [days, setDays] = useState(t0?.days ?? [])
-  const [first, setFirst] = useState(t0 ? Math.min(LAST_PERIOD, Math.max(1, Math.floor((t0.start - FIRST_PERIOD_START) / 60) + 1)) : 1)
-  const [count, setCount] = useState(t0 ? Math.min(4, Math.max(1, Math.round((t0.end - t0.start + 10) / 60))) : Number(initial.credits) || 3)
-  const maxCount = Math.min(4, LAST_PERIOD - first + 1)
-  const toggleDay = (d) => setDays(days.includes(d) ? days.filter((x) => x !== d) : DAYS.filter((x) => x === d || days.includes(x)))
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+/**
+ * 과목 개설·수정 창.
+ * 강의시간은 요일 + 시작 교시 + 연속 교시 수로 입력받아 "월 13:00-15:50" 형식으로 저장한다.
+ */
+function CourseForm({ initial, courses, enrolledCount, onClose, onSave }) {
+  const [form, setForm] = useState(initial)
+  const [error, setError] = useState('')
+  const isEditMode = Boolean(form.id)
 
-  const submit = async (e) => {
-    e.preventDefault()
-    const code = f.code.trim().toUpperCase()
-    if (!code || !f.name.trim() || !f.professor.trim()) return setErr('과목코드, 과목명, 담당교수는 필수입니다.')
-    if (existing.some((c) => c.code === code && c.id !== f.id)) return setErr('이미 존재하는 과목코드입니다.')
-    const capacity = Number(f.capacity)
-    if (!(capacity > 0)) return setErr('정원은 1명 이상이어야 합니다.')
-    if (capacity < enrolledCount) return setErr(`현재 수강인원(${enrolledCount}명)보다 정원을 작게 할 수 없습니다.`)
-    if (days.length === 0) return setErr('강의 요일을 하나 이상 선택하세요.')
-    const n = Math.min(count, maxCount)
-    const time = `${days.join('')} ${toHHMM(periodStart(first))}-${toHHMM(periodEnd(first, n))}`
-    const res = await onSave({ ...f, code, name: f.name.trim(), professor: f.professor.trim(), credits: Number(f.credits), capacity, time })
-    if (!res.ok) setErr(res.message)
+  // 기존 강의시간이 있으면 요일·시작 교시·연강 수로 나눠서 채워 둔다.
+  const initialTime = parseTime(initial.time)
+  const [days, setDays] = useState(initialTime ? initialTime.days : [])
+  const [firstPeriod, setFirstPeriod] = useState(
+    initialTime ? clamp(periodOf(initialTime.start), 1, LAST_PERIOD) : 1,
+  )
+  const [periodCount, setPeriodCount] = useState(
+    initialTime
+      ? clamp(Math.round((initialTime.end - initialTime.start + 10) / 60), 1, MAX_PERIOD_COUNT)
+      : Number(initial.credits) || 3,
+  )
+
+  // 마지막 교시를 넘어가지 않도록 연강 수를 제한한다.
+  const maxCount = Math.min(MAX_PERIOD_COUNT, LAST_PERIOD - firstPeriod + 1)
+  const count = Math.min(periodCount, maxCount)
+  const startTime = toHHMM(periodStart(firstPeriod))
+  const endTime = toHHMM(periodEnd(firstPeriod, count))
+
+  const updateField = (field) => (event) => setForm({ ...form, [field]: event.target.value })
+
+  /** 요일 버튼을 누르면 선택/해제. 요일 순서(월→토)는 항상 유지한다. */
+  const toggleDay = (day) => {
+    if (days.includes(day)) {
+      setDays(days.filter((d) => d !== day))
+    } else {
+      setDays(DAYS.filter((d) => d === day || days.includes(d)))
+    }
+  }
+
+  const validate = (code, capacity) => {
+    if (!code || !form.name.trim() || !form.professor.trim()) return '과목코드, 과목명, 담당교수는 필수입니다.'
+    if (courses.some((course) => course.code === code && course.id !== form.id)) return '이미 존재하는 과목코드입니다.'
+    if (!(capacity > 0)) return '정원은 1명 이상이어야 합니다.'
+    if (capacity < enrolledCount) return `현재 수강인원(${enrolledCount}명)보다 정원을 작게 할 수 없습니다.`
+    if (days.length === 0) return '강의 요일을 하나 이상 선택하세요.'
+    return ''
+  }
+
+  const submit = async (event) => {
+    event.preventDefault()
+    const code = form.code.trim().toUpperCase()
+    const capacity = Number(form.capacity)
+    const message = validate(code, capacity)
+    if (message) {
+      setError(message)
+      return
+    }
+    const result = await onSave({
+      ...form,
+      code,
+      name: form.name.trim(),
+      professor: form.professor.trim(),
+      credits: Number(form.credits),
+      capacity,
+      time: `${days.join('')} ${startTime}-${endTime}`,
+    })
+    if (!result.ok) setError(result.message)
   }
 
   return (
-    <Modal title={f.id ? '과목 수정' : '과목 개설'} onClose={onClose}>
+    <Modal title={isEditMode ? '과목 수정' : '과목 개설'} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
-        <label>과목코드<input value={f.code} onChange={set('code')} placeholder="CSE101" /></label>
-        <label>과목명<input value={f.name} onChange={set('name')} /></label>
-        <label>담당교수<input value={f.professor} onChange={set('professor')} /></label>
-        <label>학점<select value={f.credits} onChange={set('credits')}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}학점</option>)}</select></label>
-        <label>정원<input type="number" min="1" value={f.capacity} onChange={set('capacity')} /></label>
+        <label>과목코드<input value={form.code} onChange={updateField('code')} placeholder="CSE101" /></label>
+        <label>과목명<input value={form.name} onChange={updateField('name')} /></label>
+        <label>담당교수<input value={form.professor} onChange={updateField('professor')} /></label>
+        <label>학점
+          <select value={form.credits} onChange={updateField('credits')}>
+            {CREDIT_OPTIONS.map((n) => <option key={n} value={n}>{n}학점</option>)}
+          </select>
+        </label>
+        <label>정원<input type="number" min="1" value={form.capacity} onChange={updateField('capacity')} /></label>
+
         <div className="form-wide">
           <span className="field-label">강의시간</span>
           <div className="time-picker">
-            {DAYS.map((d) => (
-              <button type="button" key={d} className={days.includes(d) ? 'day on' : 'day'} onClick={() => toggleDay(d)}>{d}</button>
+            {DAYS.map((day) => (
+              <button type="button" key={day} className={days.includes(day) ? 'day on' : 'day'} onClick={() => toggleDay(day)}>
+                {day}
+              </button>
             ))}
-            <select value={first} onChange={(e) => setFirst(Number(e.target.value))} aria-label="시작 교시">
-              {Array.from({ length: LAST_PERIOD }, (_, i) => i + 1).map((p) => (
-                <option key={p} value={p}>{p}교시 ({toHHMM(periodStart(p))})</option>
+            <select value={firstPeriod} onChange={(event) => setFirstPeriod(Number(event.target.value))} aria-label="시작 교시">
+              {range(LAST_PERIOD).map((period) => (
+                <option key={period} value={period}>{period}교시 ({toHHMM(periodStart(period))})</option>
               ))}
             </select>
-            <select value={Math.min(count, maxCount)} onChange={(e) => setCount(Number(e.target.value))} aria-label="연속 교시 수">
-              {Array.from({ length: maxCount }, (_, i) => i + 1).map((n) => (
+            <select value={count} onChange={(event) => setPeriodCount(Number(event.target.value))} aria-label="연속 교시 수">
+              {range(maxCount).map((n) => (
                 <option key={n} value={n}>{n}시간{n > 1 ? ' 연강' : ''}</option>
               ))}
             </select>
           </div>
           <p className="muted small">
-            {toHHMM(periodStart(first))} ~ {toHHMM(periodEnd(first, Math.min(count, maxCount)))} · 한 교시는 수업 50분 + 쉬는 시간 10분
+            {startTime} ~ {endTime} · 한 교시는 수업 50분 + 쉬는 시간 10분
           </p>
         </div>
-        {err && <p className="error">{err}</p>}
+
+        {error && <p className="error">{error}</p>}
         <div className="form-actions">
           <button type="button" className="btn" onClick={onClose}>취소</button>
           <button className="btn primary">저장</button>
