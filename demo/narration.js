@@ -22,7 +22,7 @@ const WAV_HEADER_BYTES = 44
 /** 화면 자막을 소리 내어 읽기 좋은 문장으로 바꾼다. */
 function toSpoken(text) {
   return text
-    .replace(/[①②③④⑤⑥⑦⑧⑨]\s*/g, '')
+    .replace(/[\u2460-\u2473]\s*/g, '') // ①~⑳ 번호는 읽지 않는다
     .replace(/\s*—\s*/g, ', ')
     .replace(/A\+/g, '에이 플러스').replace(/B\+/g, '비 플러스').replace(/C\+/g, '씨 플러스')
     .replace(/A0/g, '에이 제로').replace(/B0/g, '비 제로').replace(/C0/g, '씨 제로')

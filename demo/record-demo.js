@@ -30,14 +30,19 @@ const OUT_DIR = __dirname
 const ADMIN = { username: process.env.HAKSA_ADMIN_USERNAME || 'admin', password: process.env.HAKSA_ADMIN_PASSWORD || 'admin1234' }
 const GAEUL = {
   studentNo: '2501110312', name: '차가을', dept: '전기·전자·통신공학부', year: '1', email: 'gaeul@koreatech.ac.kr',
-  username: 'gaeul', password: 'gaeul2025', birth: '060812', genderCode: '4', phone: '01020251214',
+  username: 'gaeul', password: 'gaeul2025', birth: '060812', genderCode: '4', phone: '01020250312',
 }
 // 예시 데이터(DataInitializer)의 차가을 수강 내역과 같다: 9과목 25학점 (최대 학점)
 const COURSES = ['회로이론', '기초회로실험', '전자회로', '디지털논리회로', '전자기학', 'C프로그래밍', '선형대수', 'Java프로그래밍', 'Python프로그래밍']
 const GRADES = {
   회로이론: 'A+', 기초회로실험: 'A0', 전자회로: 'B0', 디지털논리회로: 'A0', 전자기학: 'B+',
   C프로그래밍: 'A0', 선형대수: 'B+', Java프로그래밍: 'A+', Python프로그래밍: 'A0',
+  대학글쓰기: 'A+', // 승인 요청으로 들어간 과목
 }
+// 25학점을 채운 뒤 승인 요청을 보내는 과목과 사유
+const APPROVAL_COURSE = '대학글쓰기'
+const APPROVAL_REASON = '졸업 필수 교양이라 이번 학기에 꼭 들어야 합니다.'
+const APPROVAL_COMMENT = '졸업 요건 확인 후 승인합니다.'
 
 // 같은 학부 2·3·4학년 예시 학생 (README의 개발 DB 시험 계정)
 // birth·genderCode·phone 은 계정이 없을 때 회원가입에 쓰는 시연용 가짜 값
@@ -309,16 +314,43 @@ function makeMp4WithNarration() {
     }
     await caption(page, '오른쪽 시간표 미리보기에 바로 반영됩니다', 1800)
 
+    // ===== 3-1. 승인 요청 (최대 학점 초과) =====
+    await caption(page, '⑤ 최대 학점을 넘는 과목은 바로 신청할 수 없어 승인 요청을 보냅니다', 800)
+    const approvalRow = page.getByRole('row', { name: new RegExp('^' + APPROVAL_COURSE + '\\s*[A-Z]{3}\\d{3}') })
+    await approvalRow.scrollIntoViewIfNeeded()
+    await approvalRow.getByRole('button', { name: '승인 요청' }).click()
+    await type(page.locator('.modal textarea'), APPROVAL_REASON, 45)
+    await caption(page, '사유를 적어 학사 담당자에게 보냅니다', 600)
+    await page.getByRole('button', { name: '요청 보내기' }).click()
+    await approvalRow.getByText('승인 대기').waitFor()
+    await page.locator('h2', { hasText: '승인 요청 내역' }).scrollIntoViewIfNeeded()
+    await caption(page, '승인 대기 — 결과는 승인 요청 내역에 표시됩니다', 2000)
+
     // ===== 4. 시간표 · 성적 =====
     await page.getByRole('button', { name: /내 시간표/ }).click()
-    await caption(page, '⑤ 내 시간표 — 교시 단위 (1교시 09:00, 수업 50분 + 쉬는 시간 10분)', 3500)
+    await caption(page, '⑥ 내 시간표 — 교시 단위 (1교시 09:00, 수업 50분 + 쉬는 시간 10분)', 3500)
     await page.getByRole('button', { name: /내 성적/ }).click()
-    await caption(page, '⑥ 내 성적 — 아직 성적이 입력되지 않았습니다', 2500)
+    await caption(page, '⑦ 내 성적 — 아직 성적이 입력되지 않았습니다', 2500)
     await logout(page)
 
     // ===== 5. 관리자: 성적 입력 =====
-    await caption(page, '⑦ 학기 말, 학사 담당자가 성적을 입력합니다', 1200)
+    // ===== 5-1. 관리자: 승인 요청 처리 =====
+    await caption(page, '⑧ 학사 담당자가 승인 요청을 확인합니다', 800)
     await login(page, ADMIN.username, ADMIN.password)
+    await page.getByRole('button', { name: /승인 요청/ }).locator('.nav-badge').waitFor()
+    await caption(page, '처리할 요청 수가 메뉴에 표시됩니다', 1500)
+    await page.getByRole('button', { name: /승인 요청/ }).click()
+    const requestRow = page.getByRole('row', { name: new RegExp(APPROVAL_COURSE) })
+    await requestRow.waitFor()
+    await caption(page, '학생 사유, 수강인원, 현재 신청 학점을 보고 판단합니다', 1800)
+    await requestRow.getByRole('button', { name: '승인' }).click()
+    await type(page.locator('.modal textarea'), APPROVAL_COMMENT, 45)
+    await page.locator('.modal').getByRole('button', { name: '승인', exact: true }).click()
+    await page.locator('.alert.ok').waitFor()
+    await caption(page, '승인하면 바로 수강 신청이 됩니다 (거절하면 사유를 남길 수 있습니다)', 2000)
+
+    // ===== 5-2. 관리자: 성적 입력 =====
+    await caption(page, '⑨ 학기 말, 학사 담당자가 성적을 입력합니다', 1200)
     await page.getByRole('button', { name: /성적 관리/ }).click()
     await pause(1000)
     const courseSelect = page.locator('.toolbar select')
@@ -335,14 +367,17 @@ function makeMp4WithNarration() {
     await logout(page)
 
     // ===== 6. 학생: 성적 확인 =====
-    await caption(page, '⑧ 차가을 학생이 다시 로그인해 성적을 확인합니다', 800)
+    await caption(page, '⑩ 차가을 학생이 다시 로그인해 결과를 확인합니다', 800)
     await login(page, GAEUL.username, GAEUL.password)
     await page.getByRole('button', { name: /내 성적/ }).click()
     await caption(page, '과목별 성적과 평점(4.5 만점)이 자동으로 계산됩니다', 3500)
+    await page.getByRole('button', { name: /수강 신청/ }).first().click()
+    await page.locator('h2', { hasText: '승인 요청 내역' }).scrollIntoViewIfNeeded()
+    await caption(page, '승인 요청 결과와 담당자 메모도 확인할 수 있습니다', 2500)
     await logout(page)
 
     // ===== 7. 같은 학부 2·3·4학년 =====
-    await caption(page, '⑨ 같은 전기·전자·통신공학부 선배들 — 학년마다 듣는 전공이 달라집니다', 1500)
+    await caption(page, '⑪ 같은 전기·전자·통신공학부 선배들 — 학년마다 듣는 전공이 달라집니다', 1500)
     for (const s of SENIORS) {
       await login(page, s.username, s.password)
       await page.getByRole('button', { name: /내 시간표/ }).click()
