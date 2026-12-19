@@ -4,7 +4,7 @@
 
 | 폴더 | 내용 |
 |---|---|
-| `haksa-app` | React (CRA) 화면, 포트 3000 |
+| `haksa-app` | React 19 (Create React App) 화면, 포트 3000 |
 | `haksa-backend` | Spring Boot 4.2 + JPA + Oracle 11g XE, Gradle, 포트 8090 |
 
 ## 실행
@@ -22,6 +22,50 @@ npm start
 - 테스트: `.\gradlew.bat test`
 
 
+## 코드 구조
+
+### 화면 (`haksa-app/src`)
+
+```
+api.js              서버 API 호출 (fetch), 401 이면 로그인 화면으로
+constants.js        학과·학적 상태·성적·최대 학점 같은 고정 값
+store.jsx           로그인 사용자와 학생·과목·수강 목록을 앱 전체에 공유 (useStore)
+App.jsx             로그인 여부에 따라 로그인 화면 / 사이드바 + 메뉴 화면
+utils/
+  format.js         전화번호·시각·평점 표시 형식
+  validation.js     아이디·비밀번호·학번·생년월일 등 입력값 검사와 안내 문구
+  lectureTime.js    강의시간 "월수 09:00-10:50" 해석, 교시 계산
+  academic.js       수강 기록 + 과목 묶기, 학점 합계, 평점 계산
+components/         여러 화면에서 함께 쓰는 조각
+  Alert, Modal, StatCard, BarRow, TimetableGrid, StudentPhoto,
+  BirthGenderInput, PhoneVerify, PasswordModal
+pages/              메뉴별 화면
+  Dashboard, Students, Courses, Enrollment, Timetable, Grades, MyGrades
+  Login.jsx + login/ (로그인, 회원가입, 아이디 찾기, 비밀번호 찾기 폼)
+```
+
+### 서버 (`haksa-backend/src/main/java/com/example/haksa`)
+
+```
+web/            REST 컨트롤러 (/api/auth, /api/students, /api/courses, /api/enrollments, /api/admin)
+web/dto/        요청·응답 레코드와 입력값 검사(@Valid) 규칙
+service/        업무 규칙: 수강 신청 검사, 회원가입·본인확인, 문자 인증, 로그인 잠금
+domain/         JPA 엔티티 (Student, Course, Enrollment, AppUser, PhoneVerification)와 강의시간(LectureTime)
+repository/     Spring Data JPA 저장소
+security/       세션 로그인 설정, 현재 사용자, 개인정보 형식 검사, 인증번호 해시
+sms/            문자 발송 (개발용 로그 / NHN Cloud)
+exception/      BusinessException → {"message": "..."} JSON 오류 응답
+config/         예시 데이터·관리자 계정 생성(DataInitializer), CORS
+```
+
+요청 흐름: 화면 `api.js` → 컨트롤러(`web`) → 서비스(`service`)에서 규칙 검사 → 저장소(`repository`) → Oracle. 규칙에 어긋나면 서비스가 `BusinessException` 을 던지고, 그 메시지가 화면에 그대로 표시됩니다.
+
+## 학생 사진
+
+`haksa-app/public/photos` 폴더에 사진을 넣으면 사이드바(학생 로그인), 학생 목록, 학생 상세 창에 표시됩니다. 파일 이름은 아래 순서로 찾고, 없으면 이름 첫 글자를 동그라미로 보여 줍니다.
+
+1. `학번.png` → 2. `학번.jpg` → 3. `이름.png` → 4. `이름.jpg` (예: `2501110312.png`, `차가을.png`)
+
 ## 초기 계정 (개발용)
 
 | 구분 | 아이디 | 초기 비밀번호 | 비고 |
@@ -29,7 +73,7 @@ npm start
 | 관리자 | `admin` | `admin1234` | `application.properties` 의 `haksa.admin.*` 또는 환경변수 `HAKSA_ADMIN_PASSWORD` 로 변경 |
 | 학생 | 회원가입 때 정한 아이디 | 회원가입 때 정한 비밀번호 | 관리자가 먼저 학생(학번·이름)을 등록해야 가입 가능 |
 
-- 예시 학생 9명은 학적과 수강·성적만 있고 계정은 없습니다. 회원가입으로 계정을 만드세요.
+- 예시 학생 10명은 학적과 수강·성적만 있고 계정은 없습니다. 회원가입으로 계정을 만드세요.
 - 전기·전자·통신공학부 학년별 예시 학생 (학년에 맞는 전공 과목을 수강, 성적 입력 완료):
 
   | 학년 | 학번 | 이름 | 수강 | 개발 DB 시험 계정 |
