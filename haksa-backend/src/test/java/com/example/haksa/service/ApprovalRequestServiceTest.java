@@ -85,6 +85,24 @@ class ApprovalRequestServiceTest {
         assertFalse(enrollmentRepository.existsByStudentIdAndCourseId(gaeul.getId(), business.getId()));
     }
 
+    /** 관리자가 대신 신청하면 최대 학점을 넘어도 승인 없이 바로 신청된다. 시간 겹침은 관리자도 안 된다. */
+    @Test
+    void adminEnrollsDirectlyWithoutApproval() {
+        Student jiwoo = student("2301110128"); // 한지우: 16학점 (월·화·수 오전, 화·목·금 오후)
+
+        loginAsAdmin();
+        // 대학글쓰기(수 13:00, 2) + 경영학원론(수 15:00, 3) + 자료구조(금 09:00, 3) + 선형대수(목 09:00, 3) = 27학점
+        for (String code : new String[] {"GEN100", "BUS101", "CSE201", "MAT210"}) {
+            enrollmentService.enroll(new EnrollmentRequest(jiwoo.getId(), course(code).getId()));
+        }
+        assertEquals(27, enrollmentRepository.sumCreditsByStudentId(jiwoo.getId()));
+
+        // 회로이론(월 09:00-12:50)은 이미 듣는 통신이론(월 09:00-11:50)과 겹친다.
+        var error = assertThrows(BusinessException.class,
+                () -> enrollmentService.enroll(new EnrollmentRequest(jiwoo.getId(), course("EEE220").getId())));
+        assertTrue(error.getMessage().contains("시간이 겹칩니다"));
+    }
+
     @Test
     void timeConflictCannotBeRequested() {
         Student gaeul = student("2501110312");

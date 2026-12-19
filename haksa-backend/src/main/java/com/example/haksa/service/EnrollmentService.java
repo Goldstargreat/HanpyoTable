@@ -53,7 +53,8 @@ public class EnrollmentService {
     /**
      * 수강 신청. 아래 규칙을 검사하고, 하나라도 어기면 예외를 던진다.
      * - 기본 규칙: 재학생만, 같은 과목 중복 신청 불가, 시간 중복 불가 (승인을 받아도 예외 없음)
-     * - 예외 규칙: 정원, 최대 학점 (어기면 관리자 승인 요청을 보낼 수 있다 → ApprovalRequestService)
+     * - 예외 규칙: 정원, 최대 학점 (학생이 어기면 관리자 승인 요청을 보낼 수 있다 → ApprovalRequestService)
+     *   관리자가 대신 신청할 때는 승인 권한이 있으므로 예외 규칙을 검사하지 않는다.
      */
     @Transactional
     public EnrollmentResponse enroll(EnrollmentRequest request) {
@@ -62,6 +63,9 @@ public class EnrollmentService {
         Course course = courseService.get(request.courseId());
 
         checkBasicRules(student, course);
+        if (CurrentUser.get().isAdmin()) {
+            return EnrollmentResponse.from(save(student, course));
+        }
         if (isFull(course)) {
             throw BusinessException.conflict("'" + course.getName() + "' 과목은 정원이 마감되었습니다." + APPROVAL_HINT);
         }

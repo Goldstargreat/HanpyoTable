@@ -12,7 +12,8 @@ import { parseTime, timesOverlap } from '../utils/lectureTime.js'
 /**
  * 수강 신청.
  * 관리자는 학생을 골라서 대신 신청하고, 학생은 본인 것만 신청한다.
- * 정원 마감·최대 학점 초과인 과목은 바로 신청할 수 없고, 사유를 적어 승인 요청을 보낸다.
+ * 정원 마감·최대 학점 초과인 과목은 학생이 바로 신청할 수 없고, 사유를 적어 승인 요청을 보낸다.
+ * 관리자는 승인 권한이 있으므로 확인만 받고 바로 신청한다.
  */
 export default function Enrollment() {
   const { state, dispatch, isAdmin, me } = useStore()
@@ -52,6 +53,12 @@ export default function Enrollment() {
 
   // 정원·학점·학적 상태·시간 중복 검사는 서버(EnrollmentService)에서 하고, 실패 사유를 그대로 보여 준다.
   const enroll = async (course) => {
+    // 관리자가 정원·학점 예외 과목을 신청할 때는 한 번 확인한다.
+    const blockedReasons = getBlockedReasons(course)
+    if (isAdmin && blockedReasons.length > 0) {
+      const confirmed = window.confirm(`${blockedReasons.join(', ')}인 과목입니다. 관리자 권한으로 신청할까요?`)
+      if (!confirmed) return
+    }
     const result = await dispatch({ type: 'enroll', studentId, courseId: course.id }, { silent: true })
     if (result.ok) setMessage({ type: 'ok', text: `'${course.name}' 수강 신청 완료` })
     else setMessage({ type: 'error', text: result.message })
@@ -154,6 +161,7 @@ export default function Enrollment() {
                           pendingRequest={pendingRequest}
                           blockedReasons={blockedReasons}
                           conflict={conflict}
+                          canSkipApproval={isAdmin}
                           onEnroll={() => enroll(course)}
                           onDrop={() => drop(myEnrollment, course)}
                           onRequest={() => setRequestingCourse(course)}
@@ -192,9 +200,12 @@ export default function Enrollment() {
 /**
  * 과목 한 줄의 버튼.
  * 신청한 과목 → 신청 취소 / 승인 대기 중 → 요청 취소 / 시간 겹침 → 신청 불가 표시
- * 정원 마감·학점 초과 → 승인 요청 / 그 외 → 신청
+ * 정원 마감·학점 초과 → 학생은 승인 요청, 관리자는 신청 / 그 외 → 신청
  */
-function EnrollAction({ myEnrollment, pendingRequest, blockedReasons, conflict, onEnroll, onDrop, onRequest, onCancelRequest }) {
+function EnrollAction({
+  myEnrollment, pendingRequest, blockedReasons, conflict, canSkipApproval,
+  onEnroll, onDrop, onRequest, onCancelRequest,
+}) {
   if (myEnrollment) {
     return <button className="btn small danger" onClick={onDrop}>신청 취소</button>
   }
@@ -213,7 +224,7 @@ function EnrollAction({ myEnrollment, pendingRequest, blockedReasons, conflict, 
       </span>
     )
   }
-  if (blockedReasons.length > 0) {
+  if (blockedReasons.length > 0 && !canSkipApproval) {
     return (
       <button className="btn small" title={blockedReasons.join(', ')} onClick={onRequest}>승인 요청</button>
     )
