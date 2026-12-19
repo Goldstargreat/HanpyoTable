@@ -11,13 +11,18 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
+/** 과목 조회 / 개설 / 수정 / 삭제 */
 @Service
 @Transactional(readOnly = true)
 public class CourseService {
+
+    private static final String DUPLICATE_CODE_MESSAGE = "이미 존재하는 과목코드입니다.";
+    private static final String INVALID_TIME_MESSAGE =
+            "강의시간은 교시 단위여야 합니다. (1교시 09:00 시작, 수업 50분·쉬는 시간 10분, 예: 월 09:00-10:50)";
 
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
@@ -27,11 +32,11 @@ public class CourseService {
         this.enrollmentRepository = enrollmentRepository;
     }
 
+    /** 모든 과목을 과목코드 순으로, 과목별 수강인원과 함께 돌려준다. */
     public List<CourseResponse> findAll() {
-        Map<Long, Long> counts = enrollmentRepository.countGroupByCourse().stream()
-                .collect(Collectors.toMap(r -> (Long) r[0], r -> (Long) r[1]));
+        Map<Long, Long> enrolledCounts = countEnrollmentsByCourse();
         return courseRepository.findAll(Sort.by("code")).stream()
-                .map(c -> CourseResponse.from(c, counts.getOrDefault(c.getId(), 0L)))
+                .map(course -> CourseResponse.from(course, enrolledCounts.getOrDefault(course.getId(), 0L)))
                 .toList();
     }
 
@@ -40,48 +45,74 @@ public class CourseService {
     }
 
     @Transactional
-    public CourseResponse create(CourseRequest req) {
-        String code = req.code().trim().toUpperCase();
+    public CourseResponse create(CourseRequest request) {
+        String code = normalizeCode(request.code());
         if (courseRepository.existsByCode(code)) {
-            throw BusinessException.conflict("이미 존재하는 과목코드입니다.");
+            throw BusinessException.conflict(DUPLICATE_CODE_MESSAGE);
         }
-        checkTime(req.time());
-        Course c = new Course(code, req.name().trim(), req.professor().trim(), req.credits(), req.capacity(), req.time().trim());
-        return CourseResponse.from(courseRepository.save(c), 0);
+        checkTime(request.time());
+
+        Course course = new Course(code, request.name().trim(), request.professor().trim(),
+                request.credits(), request.capacity(), request.time().trim());
+        return CourseResponse.from(courseRepository.save(course), 0);
     }
 
     @Transactional
-    public CourseResponse update(Long id, CourseRequest req) {
-        Course c = get(id);
-        String code = req.code().trim().toUpperCase();
+    public CourseResponse update(Long id, CourseRequest request) {
+        Course course = get(id);
+        String code = normalizeCode(request.code());
         if (courseRepository.existsByCodeAndIdNot(code, id)) {
-            throw BusinessException.conflict("이미 존재하는 과목코드입니다.");
+            throw BusinessException.conflict(DUPLICATE_CODE_MESSAGE);
         }
-        long enrolled = enrollmentRepository.countByCourseId(id);
-        if (req.capacity() < enrolled) {
-            throw BusinessException.badRequest("현재 수강인원(" + enrolled + "명)보다 정원을 작게 할 수 없습니다.");
+
+        // 이미 신청한 학생 수보다 정원을 줄일 수 없다.
+        long enrolledCount = enrollmentRepository.countByCourseId(id);
+        if (request.capacity() < enrolledCount) {
+            throw BusinessException.badRequest("현재 수강인원(" + enrolledCount + "명)보다 정원을 작게 할 수 없습니다.");
         }
-        checkTime(req.time());
-        c.update(code, req.name().trim(), req.professor().trim(), req.credits(), req.capacity(), req.time().trim());
-        return CourseResponse.from(c, enrolled);
+        checkTime(request.time());
+
+        course.update(code, request.name().trim(), request.professor().trim(),
+                request.credits(), request.capacity(), request.time().trim());
+        return CourseResponse.from(course, enrolledCount);
     }
 
-    /** 과목 삭제 시 수강·성적 기록도 함께 삭제 */
+    /** 과목을 삭제하면 그 과목의 수강·성적 기록도 함께 삭제한다. */
     @Transactional
     public void delete(Long id) {
-        Course c = get(id);
+        Course course = get(id);
         enrollmentRepository.deleteByCourseId(id);
-        courseRepository.delete(c);
+        courseRepository.delete(course);
     }
 
+    /** id 로 과목을 찾는다. 없으면 404 */
+    Course get(Long id) {
+        return courseRepository.findById(id)
+                .orElseThrow(() -> BusinessException.notFound("과목"));
+    }
+
+    /** 과목코드는 앞뒤 공백을 지우고 대문자로 저장한다. (cse101 → CSE101) */
+    private String normalizeCode(String code) {
+        return code.trim().toUpperCase();
+    }
+
+    /** 강의시간이 교시 규칙에 맞는지 검사한다. */
     private void checkTime(String time) {
-        LectureTime t = LectureTime.parse(time);
-        if (t == null || !t.isPeriodAligned()) {
-            throw BusinessException.badRequest("강의시간은 교시 단위여야 합니다. (1교시 09:00 시작, 수업 50분·쉬는 시간 10분, 예: 월 09:00-10:50)");
+        LectureTime lectureTime = LectureTime.parse(time);
+        if (lectureTime == null || !lectureTime.isPeriodAligned()) {
+            throw BusinessException.badRequest(INVALID_TIME_MESSAGE);
         }
     }
 
-    Course get(Long id) {
-        return courseRepository.findById(id).orElseThrow(() -> BusinessException.notFound("과목"));
+    /** 과목 id → 수강인원 */
+    private Map<Long, Long> countEnrollmentsByCourse() {
+        Map<Long, Long> counts = new HashMap<>();
+        // 각 줄은 [과목 id, 수강인원]
+        for (Object[] row : enrollmentRepository.countGroupByCourse()) {
+            Long courseId = (Long) row[0];
+            Long count = (Long) row[1];
+            counts.put(courseId, count);
+        }
+        return counts;
     }
 }

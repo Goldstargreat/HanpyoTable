@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -26,6 +27,9 @@ import java.util.List;
 public class NhnCloudSmsSender implements SmsSender {
 
     private static final Logger log = LoggerFactory.getLogger(NhnCloudSmsSender.class);
+    private static final MediaType JSON_UTF8 = new MediaType("application", "json", StandardCharsets.UTF_8);
+
+    // ----- NHN Cloud API 요청·응답 모양 -----
 
     record Recipient(String recipientNo) {
     }
@@ -69,36 +73,56 @@ public class NhnCloudSmsSender implements SmsSender {
 
     @Override
     public void send(String phoneDigits, String message) {
-        SendResponse res;
-        try {
-            res = client.post()
-                    .uri("/sms/v3.0/appKeys/{appKey}/sender/auth/sms", appKey)
-                    .contentType(new MediaType("application", "json", java.nio.charset.StandardCharsets.UTF_8))
-                    .body(new SendRequest(message, sendNo, List.of(new Recipient(phoneDigits))))
-                    .retrieve()
-                    .body(SendResponse.class);
-        } catch (RestClientException e) {
-            log.error("NHN Cloud 문자 발송 호출 실패 ({}): {}", PersonalInfo.maskPhone(phoneDigits), e.getMessage());
+        String maskedPhone = PersonalInfo.maskPhone(phoneDigits);
+        SendResponse response = callApi(phoneDigits, message, maskedPhone);
+
+        // 1) 요청 전체가 성공했는지
+        Header header = (response == null) ? null : response.header();
+        if (header == null || !Boolean.TRUE.equals(header.isSuccessful())) {
+            log.error("NHN Cloud 문자 발송 거부 ({}): code={}, message={}", maskedPhone,
+                    header == null ? null : header.resultCode(), header == null ? null : header.resultMessage());
             throw failed();
         }
-        Header h = res == null ? null : res.header();
-        if (h == null || !Boolean.TRUE.equals(h.isSuccessful())) {
-            log.error("NHN Cloud 문자 발송 거부 ({}): code={}, message={}", PersonalInfo.maskPhone(phoneDigits),
-                    h == null ? null : h.resultCode(), h == null ? null : h.resultMessage());
-            throw failed();
-        }
-        // 수신자별 결과 (0 = 성공)
-        List<SendResult> results = res.body() == null || res.body().data() == null ? List.of() : res.body().data().sendResultList();
+
+        // 2) 수신자별 결과 (resultCode 0 = 성공)
+        Data data = dataOf(response);
+        List<SendResult> results = (data == null) ? null : data.sendResultList();
         if (results != null) {
-            for (SendResult r : results) {
-                if (r.resultCode() != null && r.resultCode() != 0) {
-                    log.error("NHN Cloud 수신자 발송 실패 ({}): code={}, message={}", PersonalInfo.maskPhone(phoneDigits), r.resultCode(), r.resultMessage());
+            for (SendResult result : results) {
+                if (result.resultCode() != null && result.resultCode() != 0) {
+                    log.error("NHN Cloud 수신자 발송 실패 ({}): code={}, message={}",
+                            maskedPhone, result.resultCode(), result.resultMessage());
                     throw failed();
                 }
             }
         }
-        log.info("NHN Cloud 인증 문자 발송 요청 완료 ({}), requestId={}", PersonalInfo.maskPhone(phoneDigits),
-                res.body() == null || res.body().data() == null ? null : res.body().data().requestId());
+
+        log.info("NHN Cloud 인증 문자 발송 요청 완료 ({}), requestId={}", maskedPhone,
+                data == null ? null : data.requestId());
+    }
+
+    /** NHN Cloud 인증용 문자 API 를 호출한다. 통신 오류면 예외 */
+    private SendResponse callApi(String phoneDigits, String message, String maskedPhone) {
+        SendRequest request = new SendRequest(message, sendNo, List.of(new Recipient(phoneDigits)));
+        try {
+            return client.post()
+                    .uri("/sms/v3.0/appKeys/{appKey}/sender/auth/sms", appKey)
+                    .contentType(JSON_UTF8)
+                    .body(request)
+                    .retrieve()
+                    .body(SendResponse.class);
+        } catch (RestClientException e) {
+            log.error("NHN Cloud 문자 발송 호출 실패 ({}): {}", maskedPhone, e.getMessage());
+            throw failed();
+        }
+    }
+
+    /** response.body.data (중간에 null 이 있으면 null) */
+    private static Data dataOf(SendResponse response) {
+        if (response.body() == null) {
+            return null;
+        }
+        return response.body().data();
     }
 
     private static BusinessException failed() {

@@ -40,12 +40,18 @@ public class LogSmsSender implements SmsSender {
     public void send(String phoneDigits, String message) {
         log.warn("[SMS 개발모드 - 실제 발송 안 함] {} ← {}", PersonalInfo.maskPhone(phoneDigits), message);
         if (!outbox.isBlank()) {
-            try {
-                Files.writeString(Path.of(outbox), LocalDateTime.now() + "\t" + phoneDigits + "\t" + message + System.lineSeparator(),
-                        StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-            } catch (IOException e) {
-                log.warn("개발용 문자함 파일 쓰기 실패: {}", e.getMessage());
-            }
+            appendToOutbox(phoneDigits, message);
+        }
+    }
+
+    /** 개발용 문자함 파일에 "시각 TAB 번호 TAB 내용" 한 줄을 추가한다. */
+    private void appendToOutbox(String phoneDigits, String message) {
+        String line = LocalDateTime.now() + "\t" + phoneDigits + "\t" + message + System.lineSeparator();
+        try {
+            Files.writeString(Path.of(outbox), line, StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            log.warn("개발용 문자함 파일 쓰기 실패: {}", e.getMessage());
         }
     }
 }

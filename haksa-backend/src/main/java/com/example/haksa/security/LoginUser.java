@@ -19,13 +19,13 @@ public class LoginUser implements UserDetails, Serializable {
     private final String displayName;
     private final Long studentId;
 
-    public LoginUser(AppUser u) {
-        this.id = u.getId();
-        this.username = u.getUsername();
-        this.password = u.getPassword();
-        this.role = u.getRole();
-        this.displayName = u.getDisplayName();
-        this.studentId = u.getStudentId();
+    public LoginUser(AppUser user) {
+        this.id = user.getId();
+        this.username = user.getUsername();
+        this.password = user.getPassword();
+        this.role = user.getRole();
+        this.displayName = user.getDisplayName();
+        this.studentId = user.getStudentId();
     }
 
     public boolean isAdmin() {

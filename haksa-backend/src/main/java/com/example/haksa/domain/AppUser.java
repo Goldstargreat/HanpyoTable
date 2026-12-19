@@ -2,6 +2,7 @@ package com.example.haksa.domain;
 
 import jakarta.persistence.*;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -76,15 +77,16 @@ public class AppUser {
         return lockedUntil != null && lockedUntil.isAfter(now);
     }
 
-    /** 로그인 실패 기록. maxFailures 에 도달하면 lockFor 만큼 잠그고 true 반환 */
-    public boolean recordLoginFailure(int maxFailures, java.time.Duration lockFor, LocalDateTime now) {
-        int count = (failedLoginCount == null ? 0 : failedLoginCount) + 1;
-        if (count >= maxFailures) {
+    /** 로그인 실패를 기록한다. maxFailures 번째 실패면 lockFor 만큼 잠그고 true 를 돌려준다. */
+    public boolean recordLoginFailure(int maxFailures, Duration lockFor, LocalDateTime now) {
+        int previousCount = (failedLoginCount == null) ? 0 : failedLoginCount;
+        int newCount = previousCount + 1;
+        if (newCount >= maxFailures) {
             this.failedLoginCount = 0;
             this.lockedUntil = now.plus(lockFor);
             return true;
         }
-        this.failedLoginCount = count;
+        this.failedLoginCount = newCount;
         return false;
     }
 
@@ -93,8 +95,9 @@ public class AppUser {
         this.lockedUntil = null;
     }
 
-    public void changePassword(String encoded) {
-        this.password = encoded;
+    /** encodedPassword: BCrypt 로 암호화한 비밀번호 */
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
     }
 
     /** 학생 정보 수정 시 표시 이름을 맞춘다 */

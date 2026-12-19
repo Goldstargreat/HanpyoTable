@@ -57,6 +57,7 @@ public class DataInitializer implements ApplicationRunner {
         ensureAccounts();
     }
 
+    /** 관리자 계정이 없으면 만든다. */
     private void ensureAccounts() {
         if (appUserRepository.findByUsername(adminUsername).isEmpty()) {
             appUserRepository.save(new AppUser(adminUsername, passwordEncoder.encode(adminPassword),
@@ -64,19 +65,30 @@ public class DataInitializer implements ApplicationRunner {
         }
     }
 
+    /** 모든 데이터를 지우고 예시 데이터를 다시 넣는다. (관리자 계정은 유지) */
     @Transactional
     public void reset() {
         enrollmentRepository.deleteAllInBatch();
-        appUserRepository.deleteAll(appUserRepository.findAll().stream()
-                .filter(u -> u.getRole() == AppUser.Role.STUDENT).toList());
+        List<AppUser> studentAccounts = appUserRepository.findAll().stream()
+                .filter(user -> user.getRole() == AppUser.Role.STUDENT)
+                .toList();
+        appUserRepository.deleteAll(studentAccounts);
         studentRepository.deleteAllInBatch();
         courseRepository.deleteAllInBatch();
         seed();
         ensureAccounts();
     }
 
+    /** 예시 수강 기록 1건: 학생 번호, 과목 번호(아래 목록의 순서, 0부터), 성적(null = 미입력) */
+    private record SampleEnrollment(int studentIndex, int courseIndex, String grade) {
+    }
+
+    private static SampleEnrollment enroll(int studentIndex, int courseIndex, String grade) {
+        return new SampleEnrollment(studentIndex, courseIndex, grade);
+    }
+
     private void seed() {
-        List<Student> s = studentRepository.saveAll(List.of(
+        List<Student> students = studentRepository.saveAll(List.of(
                 new Student("2401110001", "김민준", "컴퓨터공학부", 3, "재학", "minjun@koreatech.ac.kr"),
                 new Student("2407110012", "이서연", "산업경영학부", 2, "재학", "seoyeon@koreatech.ac.kr"),
                 new Student("2303110025", "박지호", "전기·전자·통신공학부", 4, "재학", "jiho@koreatech.ac.kr"),
@@ -87,7 +99,7 @@ public class DataInitializer implements ApplicationRunner {
                 new Student("2301110128", "한지우", "전기·전자·통신공학부", 3, "재학", "jiwoo@koreatech.ac.kr"),
                 new Student("2201110047", "오민재", "전기·전자·통신공학부", 4, "재학", "minjae@koreatech.ac.kr"),
                 new Student("2501110312", "차가을", "전기·전자·통신공학부", 1, "재학", "gaeul@koreatech.ac.kr")));
-        List<Course> c = courseRepository.saveAll(List.of(
+        List<Course> courses = courseRepository.saveAll(List.of(
                 new Course("CSE201", "자료구조", "홍길동", 3, 40, "금 09:00-11:50"),
                 new Course("CSE302", "운영체제", "이순신", 3, 35, "화 16:00-18:50"),
                 new Course("BUS101", "경영학원론", "신사임당", 3, 60, "수 15:00-17:50"),
@@ -116,25 +128,32 @@ public class DataInitializer implements ApplicationRunner {
                 new Course("EEE120", "Java프로그래밍", "허준", 3, 40, "목 13:00-15:50"),
                 new Course("EEE130", "Python프로그래밍", "김만덕", 3, 40, "금 13:00-15:50")));
 
-        Object[][] pairs = {
-                {0, 0, "A+"}, {0, 1, "B+"}, {0, 3, "A0"}, {0, 4, null},
-                {1, 2, "A0"}, {1, 4, "B0"},
-                {2, 5, "B+"}, {2, 3, "C+"}, {2, 1, null},
-                {3, 0, null}, {3, 4, "A+"},
-                {5, 4, "A0"}, {5, 2, null},
+        List<SampleEnrollment> sampleEnrollments = List.of(
+                // 김민준
+                enroll(0, 0, "A+"), enroll(0, 1, "B+"), enroll(0, 3, "A0"), enroll(0, 4, null),
+                // 이서연
+                enroll(1, 2, "A0"), enroll(1, 4, "B0"),
+                // 박지호
+                enroll(2, 5, "B+"), enroll(2, 3, "C+"), enroll(2, 1, null),
+                // 최하은
+                enroll(3, 0, null), enroll(3, 4, "A+"),
+                // 강수아
+                enroll(5, 4, "A0"), enroll(5, 2, null),
                 // 윤서준(2학년)
-                {6, 5, "B+"}, {6, 11, "A0"}, {6, 6, "A0"}, {6, 9, "B0"}, {6, 7, "C+"}, {6, 3, "B+"}, {6, 0, "A0"},
+                enroll(6, 5, "B+"), enroll(6, 11, "A0"), enroll(6, 6, "A0"), enroll(6, 9, "B0"), enroll(6, 7, "C+"), enroll(6, 3, "B+"), enroll(6, 0, "A0"),
                 // 한지우(3학년)
-                {7, 12, "A+"}, {7, 13, "A+"}, {7, 9, "A0"}, {7, 14, "B+"}, {7, 8, "A0"}, {7, 10, "A+"},
+                enroll(7, 12, "A+"), enroll(7, 13, "A+"), enroll(7, 9, "A0"), enroll(7, 14, "B+"), enroll(7, 8, "A0"), enroll(7, 10, "A+"),
                 // 오민재(4학년)
-                {8, 15, "B+"}, {8, 16, "A0"}, {8, 14, "B+"}, {8, 17, "B0"}, {8, 18, "A+"}, {8, 19, "A+"},
+                enroll(8, 15, "B+"), enroll(8, 16, "A0"), enroll(8, 14, "B+"), enroll(8, 17, "B0"), enroll(8, 18, "A+"), enroll(8, 19, "A+"),
                 // 차가을(1학년) - 회로이론, 기초회로실험, 전자회로, 디지털논리회로, 전자기학, C프로그래밍, 선형대수, Java프로그래밍, Python프로그래밍 (25학점)
-                {9, 5, "A+"}, {9, 11, "A0"}, {9, 9, "B0"}, {9, 6, "A0"}, {9, 7, "B+"}, {9, 20, "A0"}, {9, 3, "B+"}, {9, 21, "A+"}, {9, 22, "A0"},
-        };
-        for (Object[] p : pairs) {
-            Enrollment e = new Enrollment(s.get((int) p[0]), c.get((int) p[1]));
-            e.changeGrade((String) p[2]);
-            enrollmentRepository.save(e);
+                enroll(9, 5, "A+"), enroll(9, 11, "A0"), enroll(9, 9, "B0"), enroll(9, 6, "A0"), enroll(9, 7, "B+"), enroll(9, 20, "A0"), enroll(9, 3, "B+"), enroll(9, 21, "A+"), enroll(9, 22, "A0")
+        );
+
+        for (SampleEnrollment sample : sampleEnrollments) {
+            Enrollment enrollment = new Enrollment(
+                    students.get(sample.studentIndex()), courses.get(sample.courseIndex()));
+            enrollment.changeGrade(sample.grade());
+            enrollmentRepository.save(enrollment);
         }
     }
 }

@@ -4,7 +4,8 @@ import com.example.haksa.domain.Enrollment;
 
 public record EnrollmentResponse(Long id, Long studentId, Long courseId, String grade) {
 
-    public static EnrollmentResponse from(Enrollment e) {
-        return new EnrollmentResponse(e.getId(), e.getStudent().getId(), e.getCourse().getId(), e.getGrade());
+    public static EnrollmentResponse from(Enrollment enrollment) {
+        return new EnrollmentResponse(enrollment.getId(), enrollment.getStudent().getId(),
+                enrollment.getCourse().getId(), enrollment.getGrade());
     }
 }

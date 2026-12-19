@@ -27,23 +27,29 @@ public record LectureTime(String days, int startMinutes, int endMinutes) {
         if (text == null) {
             return null;
         }
-        Matcher m = PATTERN.matcher(text.trim());
-        if (!m.matches()) {
+        Matcher matcher = PATTERN.matcher(text.trim());
+        if (!matcher.matches()) {
             return null;
         }
-        int start = Integer.parseInt(m.group(2)) * 60 + Integer.parseInt(m.group(3));
-        int end = Integer.parseInt(m.group(4)) * 60 + Integer.parseInt(m.group(5));
-        return new LectureTime(m.group(1), start, end);
+        String days = matcher.group(1);
+        int start = toMinutes(matcher.group(2), matcher.group(3));
+        int end = toMinutes(matcher.group(4), matcher.group(5));
+        return new LectureTime(days, start, end);
+    }
+
+    /** "09", "30" → 570 (자정부터 지난 분) */
+    private static int toMinutes(String hour, String minute) {
+        return Integer.parseInt(hour) * 60 + Integer.parseInt(minute);
     }
 
     /** 교시 규칙(정시 시작, HH:50 종료, 1~13교시 안)에 맞으면 true */
     public boolean isPeriodAligned() {
-        int lastEnd = FIRST_PERIOD_START + (LAST_PERIOD - 1) * 60 + CLASS_MINUTES;
+        int lastPeriodEnd = FIRST_PERIOD_START + (LAST_PERIOD - 1) * 60 + CLASS_MINUTES;
         return startMinutes % 60 == 0
                 && endMinutes % 60 == CLASS_MINUTES
                 && startMinutes >= FIRST_PERIOD_START
                 && endMinutes > startMinutes
-                && endMinutes <= lastEnd;
+                && endMinutes <= lastPeriodEnd;
     }
 
     /** 시작 교시 (09:00 → 1) */
@@ -58,7 +64,14 @@ public record LectureTime(String days, int startMinutes, int endMinutes) {
 
     /** 같은 요일이 있고 시간이 겹치면 true (끝나는 시각 = 시작 시각은 겹치지 않음) */
     public boolean overlaps(LectureTime other) {
-        boolean sameDay = days.chars().anyMatch(d -> other.days.indexOf(d) >= 0);
-        return sameDay && startMinutes < other.endMinutes && other.startMinutes < endMinutes;
+        boolean hasSameDay = false;
+        for (char day : days.toCharArray()) {
+            if (other.days.indexOf(day) >= 0) {
+                hasSameDay = true;
+                break;
+            }
+        }
+        boolean timeOverlaps = startMinutes < other.endMinutes && other.startMinutes < endMinutes;
+        return hasSameDay && timeOverlaps;
     }
 }

@@ -15,19 +15,21 @@ import java.util.HexFormat;
 @Component
 public class PiiCrypto {
 
+    private static final String ALGORITHM = "HmacSHA256";
+
     private final SecretKeySpec hashKey;
 
     public PiiCrypto(@Value("${haksa.pii.hash-key}") String hashKeyBase64) {
-        byte[] mac = Base64.getDecoder().decode(hashKeyBase64);
-        if (mac.length != 32) {
+        byte[] keyBytes = Base64.getDecoder().decode(hashKeyBase64);
+        if (keyBytes.length != 32) {
             throw new IllegalStateException("haksa.pii.hash-key 는 Base64 로 인코딩한 32바이트여야 합니다.");
         }
-        this.hashKey = new SecretKeySpec(mac, "HmacSHA256");
+        this.hashKey = new SecretKeySpec(keyBytes, ALGORITHM);
     }
 
     public String hash(String plain) {
         try {
-            Mac mac = Mac.getInstance("HmacSHA256");
+            Mac mac = Mac.getInstance(ALGORITHM);
             mac.init(hashKey);
             return HexFormat.of().formatHex(mac.doFinal(plain.getBytes(StandardCharsets.UTF_8)));
         } catch (GeneralSecurityException e) {
@@ -35,7 +37,7 @@ public class PiiCrypto {
         }
     }
 
-    /** 시간차 공격을 막는 비교 */
+    /** plain 의 해시가 expectedHash 와 같은지. (비교 시간이 항상 같아서 시간차 공격을 막는다) */
     public boolean matches(String plain, String expectedHash) {
         return MessageDigest.isEqual(hash(plain).getBytes(StandardCharsets.US_ASCII),
                 expectedHash.getBytes(StandardCharsets.US_ASCII));

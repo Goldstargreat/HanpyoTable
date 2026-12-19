@@ -1,7 +1,9 @@
 package com.example.haksa.domain;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
 
+import java.sql.Types;
 import java.time.LocalDateTime;
 
 /** 휴대폰 문자 인증 1건 */
@@ -44,7 +46,7 @@ public class PhoneVerification {
     private int attempts;
 
     /** Oracle 11g 에는 BOOLEAN 이 없어 NUMBER(1) 로 저장 */
-    @org.hibernate.annotations.JdbcTypeCode(java.sql.Types.INTEGER)
+    @JdbcTypeCode(Types.INTEGER)
     @Column(nullable = false, columnDefinition = "NUMBER(1)")
     private boolean verified;
 
@@ -55,7 +57,7 @@ public class PhoneVerification {
     @Column(name = "token_expires_at")
     private LocalDateTime tokenExpiresAt;
 
-    @org.hibernate.annotations.JdbcTypeCode(java.sql.Types.INTEGER)
+    @JdbcTypeCode(Types.INTEGER)
     @Column(name = "token_used", nullable = false, columnDefinition = "NUMBER(1)")
     private boolean tokenUsed;
 
@@ -76,6 +78,7 @@ public class PhoneVerification {
         this.requestIp = requestIp;
     }
 
+    /** 틀린 횟수를 1 늘리고, 늘어난 횟수를 돌려준다. */
     public int recordFailedAttempt() {
         return ++attempts;
     }

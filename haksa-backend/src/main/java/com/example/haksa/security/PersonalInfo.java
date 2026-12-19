@@ -13,8 +13,8 @@ public final class PersonalInfo {
     }
 
     /** 숫자만 남긴다 (하이픈·공백 제거) */
-    public static String digits(String s) {
-        return s == null ? "" : s.replaceAll("\\D", "");
+    public static String digits(String text) {
+        return text == null ? "" : text.replaceAll("\\D", "");
     }
 
     /**
@@ -25,14 +25,18 @@ public final class PersonalInfo {
         if (yymmdd == null || genderCode == null || !yymmdd.matches("\\d{6}") || !genderCode.matches("[1-8]")) {
             return null;
         }
-        int g = genderCode.charAt(0) - '0';
-        int century = (g == 1 || g == 2 || g == 5 || g == 6) ? 1900 : 2000;
+        boolean is1900s = "1256".contains(genderCode);
+        int year = (is1900s ? 1900 : 2000) + Integer.parseInt(yymmdd.substring(0, 2));
+        int month = Integer.parseInt(yymmdd.substring(2, 4));
+        int day = Integer.parseInt(yymmdd.substring(4, 6));
         try {
-            LocalDate birth = LocalDate.of(century + Integer.parseInt(yymmdd.substring(0, 2)),
-                    Integer.parseInt(yymmdd.substring(2, 4)), Integer.parseInt(yymmdd.substring(4, 6)));
-            return birth.isAfter(LocalDate.now()) ? null : birth;
+            LocalDate birthDate = LocalDate.of(year, month, day);
+            if (birthDate.isAfter(LocalDate.now())) {
+                return null; // 미래의 날짜는 생년월일이 될 수 없다.
+            }
+            return birthDate;
         } catch (DateTimeException e) {
-            return null;
+            return null; // 2월 30일처럼 없는 날짜
         }
     }
 

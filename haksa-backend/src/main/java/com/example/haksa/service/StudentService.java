@@ -13,9 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * 학생(학적 정보) 조회 / 등록 / 수정 / 삭제.
+ * 로그인 계정은 여기서 만들지 않고, 학생이 직접 회원가입해서 만든다. (AccountService.signup)
+ */
 @Service
 @Transactional(readOnly = true)
 public class StudentService {
+
+    private static final String DUPLICATE_STUDENT_NO_MESSAGE = "이미 존재하는 학번입니다.";
 
     private final StudentRepository studentRepository;
     private final EnrollmentRepository enrollmentRepository;
@@ -28,8 +34,11 @@ public class StudentService {
         this.appUserRepository = appUserRepository;
     }
 
+    /** 모든 학생을 학번 순으로 */
     public List<StudentResponse> findAll() {
-        return studentRepository.findAll(Sort.by("studentNo")).stream().map(StudentResponse::from).toList();
+        return studentRepository.findAll(Sort.by("studentNo")).stream()
+                .map(StudentResponse::from)
+                .toList();
     }
 
     public StudentResponse findOne(Long id) {
@@ -37,36 +46,41 @@ public class StudentService {
     }
 
     @Transactional
-    public StudentResponse create(StudentRequest req) {
-        if (studentRepository.existsByStudentNo(req.studentNo())) {
-            throw BusinessException.conflict("이미 존재하는 학번입니다.");
+    public StudentResponse create(StudentRequest request) {
+        if (studentRepository.existsByStudentNo(request.studentNo())) {
+            throw BusinessException.conflict(DUPLICATE_STUDENT_NO_MESSAGE);
         }
-        Student s = new Student(req.studentNo(), req.name().trim(), req.dept(), req.year(), req.status(), req.email().trim());
-        // 로그인 계정은 학생이 직접 회원가입해서 만든다 (AccountService.signup)
-        return StudentResponse.from(studentRepository.save(s));
+        Student student = new Student(request.studentNo(), request.name().trim(), request.dept(),
+                request.year(), request.status(), request.email().trim());
+        return StudentResponse.from(studentRepository.save(student));
     }
 
     @Transactional
-    public StudentResponse update(Long id, StudentRequest req) {
-        Student s = get(id);
-        if (studentRepository.existsByStudentNoAndIdNot(req.studentNo(), id)) {
-            throw BusinessException.conflict("이미 존재하는 학번입니다.");
+    public StudentResponse update(Long id, StudentRequest request) {
+        Student student = get(id);
+        if (studentRepository.existsByStudentNoAndIdNot(request.studentNo(), id)) {
+            throw BusinessException.conflict(DUPLICATE_STUDENT_NO_MESSAGE);
         }
-        s.update(req.studentNo(), req.name().trim(), req.dept(), req.year(), req.status(), req.email().trim());
-        appUserRepository.findByStudentId(id).ifPresent(u -> u.syncName(s.getName()));
-        return StudentResponse.from(s);
+        student.update(request.studentNo(), request.name().trim(), request.dept(),
+                request.year(), request.status(), request.email().trim());
+
+        // 이 학생의 로그인 계정이 있으면 화면에 보이는 이름도 같이 바꾼다.
+        appUserRepository.findByStudentId(id).ifPresent(user -> user.syncName(student.getName()));
+        return StudentResponse.from(student);
     }
 
-    /** 학생 삭제 시 수강 기록·로그인 계정도 함께 삭제 */
+    /** 학생을 삭제하면 수강 기록과 로그인 계정도 함께 삭제한다. */
     @Transactional
     public void delete(Long id) {
-        Student s = get(id);
+        Student student = get(id);
         enrollmentRepository.deleteByStudentId(id);
         appUserRepository.deleteByStudentId(id);
-        studentRepository.delete(s);
+        studentRepository.delete(student);
     }
 
+    /** id 로 학생을 찾는다. 없으면 404 */
     Student get(Long id) {
-        return studentRepository.findById(id).orElseThrow(() -> BusinessException.notFound("학생"));
+        return studentRepository.findById(id)
+                .orElseThrow(() -> BusinessException.notFound("학생"));
     }
 }
