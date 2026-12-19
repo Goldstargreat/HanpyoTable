@@ -5,6 +5,7 @@ import com.example.haksa.domain.Course;
 import com.example.haksa.domain.Enrollment;
 import com.example.haksa.domain.Student;
 import com.example.haksa.repository.AppUserRepository;
+import com.example.haksa.repository.ApprovalRequestRepository;
 import com.example.haksa.repository.CourseRepository;
 import com.example.haksa.repository.EnrollmentRepository;
 import com.example.haksa.repository.StudentRepository;
@@ -30,12 +31,14 @@ public class DataInitializer implements ApplicationRunner {
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final AppUserRepository appUserRepository;
+    private final ApprovalRequestRepository approvalRequestRepository;
     private final PasswordEncoder passwordEncoder;
     private final String adminUsername;
     private final String adminPassword;
 
     public DataInitializer(StudentRepository studentRepository, CourseRepository courseRepository,
                            EnrollmentRepository enrollmentRepository, AppUserRepository appUserRepository,
+                           ApprovalRequestRepository approvalRequestRepository,
                            PasswordEncoder passwordEncoder,
                            @Value("${haksa.admin.username}") String adminUsername,
                            @Value("${haksa.admin.password}") String adminPassword) {
@@ -43,6 +46,7 @@ public class DataInitializer implements ApplicationRunner {
         this.courseRepository = courseRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.appUserRepository = appUserRepository;
+        this.approvalRequestRepository = approvalRequestRepository;
         this.passwordEncoder = passwordEncoder;
         this.adminUsername = adminUsername;
         this.adminPassword = adminPassword;
@@ -68,6 +72,7 @@ public class DataInitializer implements ApplicationRunner {
     /** 모든 데이터를 지우고 예시 데이터를 다시 넣는다. (관리자 계정은 유지) */
     @Transactional
     public void reset() {
+        approvalRequestRepository.deleteAllInBatch();
         enrollmentRepository.deleteAllInBatch();
         List<AppUser> studentAccounts = appUserRepository.findAll().stream()
                 .filter(user -> user.getRole() == AppUser.Role.STUDENT)

@@ -81,6 +81,17 @@ label.inline { display: flex; align-items: center; gap: 10px; font-weight: 600; 
 .st-제적 { background: #fee2e2; color: #991b1b; }
 .st-중퇴 { background: #f3f4f6; color: #4b5563; }
 
+/* 승인 요청 */
+.ap-PENDING { background: #fef3c7; color: #92400e; }
+.ap-APPROVED { background: #dcfce7; color: #166534; }
+.ap-REJECTED { background: #fee2e2; color: #991b1b; }
+.ap-tag { background: #f1f5f9; color: #334155; margin-right: 4px; }
+.nav-badge { margin-left: auto; background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.pending-label { color: #92400e; font-size: 12px; font-weight: 600; margin-right: 6px; }
+textarea { width: 100%; min-height: 80px; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; resize: vertical; box-sizing: border-box; }
+textarea:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+.tabs { display: flex; gap: 6px; }
+
 .credit-meter { display: flex; align-items: center; gap: 10px; }
 .credit-meter .bar-track { width: 140px; }
 .alert { margin-top: 12px; padding: 10px 14px; border-radius: 8px; }

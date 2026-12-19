@@ -6,7 +6,7 @@ import { api, setUnauthorizedHandler } from './api.js'
  * 화면에서는 useStore() 로 꺼내 쓴다.
  */
 
-const EMPTY_DATA = { students: [], courses: [], enrollments: [] }
+const EMPTY_DATA = { students: [], courses: [], enrollments: [], approvalRequests: [] }
 
 function toStudentBody(student) {
   return {
@@ -56,6 +56,19 @@ function sendAction(action) {
     case 'setGrade':
       return api('PATCH', `/enrollments/${action.id}/grade`, { grade: action.grade || null })
 
+    case 'requestApproval':
+      return api('POST', '/approval-requests', {
+        studentId: action.studentId,
+        courseId: action.courseId,
+        reason: action.reason,
+      })
+    case 'cancelApproval':
+      return api('DELETE', `/approval-requests/${action.id}`)
+    case 'approve':
+      return api('PATCH', `/approval-requests/${action.id}/approve`, { comment: action.comment || null })
+    case 'reject':
+      return api('PATCH', `/approval-requests/${action.id}/reject`, { comment: action.comment || null })
+
     case 'reset':
       return api('POST', '/admin/reset')
 
@@ -83,19 +96,20 @@ export function StoreProvider({ children }) {
     setUnauthorizedHandler(clearSession)
   }, [clearSession])
 
-  /** 서버에서 학생·과목·수강 목록을 모두 다시 불러온다. */
+  /** 서버에서 학생·과목·수강 목록과 승인 요청을 모두 다시 불러온다. */
   const reload = useCallback(async (user = me) => {
     if (!user) return
     setStatus((prev) => ({ loading: prev.loading, error: null }))
     try {
       // 학생 목록은 관리자만 볼 수 있다.
       const isAdmin = user.role === 'ADMIN'
-      const [students, courses, enrollments] = await Promise.all([
+      const [students, courses, enrollments, approvalRequests] = await Promise.all([
         isAdmin ? api('GET', '/students') : [],
         api('GET', '/courses'),
         api('GET', '/enrollments'),
+        api('GET', '/approval-requests'),
       ])
-      setData({ students, courses, enrollments })
+      setData({ students, courses, enrollments, approvalRequests })
       setStatus({ loading: false, error: null })
     } catch (error) {
       setStatus({ loading: false, error: error.message })

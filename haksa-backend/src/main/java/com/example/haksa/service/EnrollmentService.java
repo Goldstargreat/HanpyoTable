@@ -25,6 +25,8 @@ public class EnrollmentService {
     public static final int MAX_CREDITS = 25;
     public static final Set<String> GRADES = Set.of("A+", "A0", "B+", "B0", "C+", "C0", "D+", "D0", "F");
 
+    private static final String APPROVAL_HINT = " 꼭 들어야 한다면 승인 요청을 보내 주세요.";
+
     private final EnrollmentRepository enrollmentRepository;
     private final StudentService studentService;
     private final CourseService courseService;
@@ -49,8 +51,9 @@ public class EnrollmentService {
     }
 
     /**
-     * 수강 신청. 아래 규칙을 차례로 검사하고, 하나라도 어기면 예외를 던진다.
-     * 1) 재학생만  2) 같은 과목 중복 신청 불가  3) 정원  4) 최대 학점  5) 시간 중복
+     * 수강 신청. 아래 규칙을 검사하고, 하나라도 어기면 예외를 던진다.
+     * - 기본 규칙: 재학생만, 같은 과목 중복 신청 불가, 시간 중복 불가 (승인을 받아도 예외 없음)
+     * - 예외 규칙: 정원, 최대 학점 (어기면 관리자 승인 요청을 보낼 수 있다 → ApprovalRequestService)
      */
     @Transactional
     public EnrollmentResponse enroll(EnrollmentRequest request) {
@@ -58,14 +61,15 @@ public class EnrollmentService {
         Student student = studentService.get(request.studentId());
         Course course = courseService.get(request.courseId());
 
-        checkActiveStudent(student);
-        checkNotAlreadyEnrolled(student, course);
-        checkCapacity(course);
-        checkMaxCredits(student, course);
-        checkTimeConflict(student, course);
+        checkBasicRules(student, course);
+        if (isFull(course)) {
+            throw BusinessException.conflict("'" + course.getName() + "' 과목은 정원이 마감되었습니다." + APPROVAL_HINT);
+        }
+        if (exceedsMaxCredits(student, course)) {
+            throw BusinessException.badRequest("최대 신청 학점(" + MAX_CREDITS + "학점)을 초과합니다." + APPROVAL_HINT);
+        }
 
-        Enrollment enrollment = enrollmentRepository.save(new Enrollment(student, course));
-        return EnrollmentResponse.from(enrollment);
+        return EnrollmentResponse.from(save(student, course));
     }
 
     /** 수강 취소. 학생은 성적이 입력된 과목을 취소할 수 없다. (관리자는 가능) */
@@ -98,7 +102,31 @@ public class EnrollmentService {
         return EnrollmentResponse.from(enrollment);
     }
 
-    // ===== 수강 신청 규칙 검사 =====
+    // ===== 수강 신청 규칙 (ApprovalRequestService 에서도 쓴다) =====
+
+    /** 승인을 받아도 예외가 없는 규칙: 재학생, 중복 신청, 시간 중복 */
+    void checkBasicRules(Student student, Course course) {
+        checkActiveStudent(student);
+        checkNotAlreadyEnrolled(student, course);
+        checkTimeConflict(student, course);
+    }
+
+    /** 정원이 다 찼는지 */
+    boolean isFull(Course course) {
+        long enrolledCount = enrollmentRepository.countByCourseId(course.getId());
+        return enrolledCount >= course.getCapacity();
+    }
+
+    /** 이 과목을 더하면 최대 학점을 넘는지 */
+    boolean exceedsMaxCredits(Student student, Course course) {
+        int currentCredits = enrollmentRepository.sumCreditsByStudentId(student.getId());
+        return currentCredits + course.getCredits() > MAX_CREDITS;
+    }
+
+    /** 수강 기록 저장 (규칙 검사는 부르는 쪽에서 한다) */
+    Enrollment save(Student student, Course course) {
+        return enrollmentRepository.save(new Enrollment(student, course));
+    }
 
     private void checkActiveStudent(Student student) {
         if (!student.isActive()) {
@@ -109,20 +137,6 @@ public class EnrollmentService {
     private void checkNotAlreadyEnrolled(Student student, Course course) {
         if (enrollmentRepository.existsByStudentIdAndCourseId(student.getId(), course.getId())) {
             throw BusinessException.conflict("이미 신청한 과목입니다.");
-        }
-    }
-
-    private void checkCapacity(Course course) {
-        long enrolledCount = enrollmentRepository.countByCourseId(course.getId());
-        if (enrolledCount >= course.getCapacity()) {
-            throw BusinessException.conflict("'" + course.getName() + "' 과목은 정원이 마감되었습니다.");
-        }
-    }
-
-    private void checkMaxCredits(Student student, Course course) {
-        int currentCredits = enrollmentRepository.sumCreditsByStudentId(student.getId());
-        if (currentCredits + course.getCredits() > MAX_CREDITS) {
-            throw BusinessException.badRequest("최대 신청 학점(" + MAX_CREDITS + "학점)을 초과합니다.");
         }
     }
 

@@ -21,6 +21,13 @@ export function parseTime(text) {
   }
 }
 
+/** 두 강의시간이 같은 요일에 겹치는지. (끝나는 시각 = 시작 시각은 겹치지 않음, 서버 LectureTime.overlaps 와 같은 규칙) */
+export function timesOverlap(a, b) {
+  if (!a || !b) return false
+  const hasSameDay = a.days.some((day) => b.days.includes(day))
+  return hasSameDay && a.start < b.end && b.start < a.end
+}
+
 /** period 교시가 시작하는 시각(분) */
 export function periodStart(period) {
   return FIRST_PERIOD_START + (period - 1) * 60

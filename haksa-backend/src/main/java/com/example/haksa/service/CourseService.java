@@ -3,6 +3,7 @@ package com.example.haksa.service;
 import com.example.haksa.domain.Course;
 import com.example.haksa.domain.LectureTime;
 import com.example.haksa.exception.BusinessException;
+import com.example.haksa.repository.ApprovalRequestRepository;
 import com.example.haksa.repository.CourseRepository;
 import com.example.haksa.repository.EnrollmentRepository;
 import com.example.haksa.web.dto.CourseRequest;
@@ -26,10 +27,13 @@ public class CourseService {
 
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final ApprovalRequestRepository approvalRequestRepository;
 
-    public CourseService(CourseRepository courseRepository, EnrollmentRepository enrollmentRepository) {
+    public CourseService(CourseRepository courseRepository, EnrollmentRepository enrollmentRepository,
+                         ApprovalRequestRepository approvalRequestRepository) {
         this.courseRepository = courseRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.approvalRequestRepository = approvalRequestRepository;
     }
 
     /** 모든 과목을 과목코드 순으로, 과목별 수강인원과 함께 돌려준다. */
@@ -77,11 +81,12 @@ public class CourseService {
         return CourseResponse.from(course, enrolledCount);
     }
 
-    /** 과목을 삭제하면 그 과목의 수강·성적 기록도 함께 삭제한다. */
+    /** 과목을 삭제하면 그 과목의 수강·성적 기록과 승인 요청도 함께 삭제한다. */
     @Transactional
     public void delete(Long id) {
         Course course = get(id);
         enrollmentRepository.deleteByCourseId(id);
+        approvalRequestRepository.deleteByCourseId(id);
         courseRepository.delete(course);
     }
 

@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard.jsx'
 import Students from './pages/Students.jsx'
 import Courses from './pages/Courses.jsx'
 import Enrollment from './pages/Enrollment.jsx'
+import Approvals from './pages/Approvals.jsx'
 import Timetable from './pages/Timetable.jsx'
 import Grades from './pages/Grades.jsx'
 import MyGrades from './pages/MyGrades.jsx'
@@ -17,6 +18,7 @@ const ADMIN_MENUS = [
   { key: 'students', label: '학생 관리', icon: '🎓', Page: Students },
   { key: 'courses', label: '과목 관리', icon: '📚', Page: Courses },
   { key: 'enroll', label: '수강 신청', icon: '📝', Page: Enrollment },
+  { key: 'approvals', label: '승인 요청', icon: '✅', Page: Approvals },
   { key: 'timetable', label: '시간표', icon: '🗓️', Page: Timetable },
   { key: 'grades', label: '성적 관리', icon: '🏅', Page: Grades },
 ]
@@ -31,7 +33,7 @@ const RESET_CONFIRM_MESSAGE = '모든 데이터를 초기 예시 데이터로 �
 
 /** 로그인한 뒤의 화면: 왼쪽 사이드바 + 오른쪽 본문 */
 function MainLayout() {
-  const { me, isAdmin, logout, dispatch } = useStore()
+  const { me, isAdmin, logout, dispatch, state } = useStore()
   const menus = isAdmin ? ADMIN_MENUS : STUDENT_MENUS
   const [pageKey, setPageKey] = useState(menus[0].key)
   const [isPasswordOpen, setIsPasswordOpen] = useState(false)
@@ -43,6 +45,8 @@ function MainLayout() {
   }, [me?.username, isAdmin])
 
   const currentMenu = menus.find((menu) => menu.key === pageKey) ?? menus[0]
+  // 관리자 메뉴의 '승인 요청' 옆에 처리할 요청 수를 보여 준다.
+  const pendingApprovalCount = state.approvalRequests.filter((request) => request.status === 'PENDING').length
 
   const resetData = () => {
     if (window.confirm(RESET_CONFIRM_MESSAGE)) dispatch({ type: 'reset' })
@@ -74,6 +78,9 @@ function MainLayout() {
               onClick={() => setPageKey(menu.key)}
             >
               <span>{menu.icon}</span> {menu.label}
+              {menu.key === 'approvals' && pendingApprovalCount > 0 && (
+                <span className="nav-badge">{pendingApprovalCount}</span>
+              )}
             </button>
           ))}
         </nav>

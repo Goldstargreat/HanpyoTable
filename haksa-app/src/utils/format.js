@@ -28,6 +28,13 @@ export function toMMSS(seconds) {
   return `${Math.floor(seconds / 60)}:${twoDigits(seconds % 60)}`
 }
 
+/** 서버 시각 "2026-12-19T17:05:12.345" → "12-19 17:05". 값이 없으면 '' */
+export function formatDateTime(text) {
+  if (!text) return ''
+  const [date, time] = text.split('T')
+  return `${date.slice(5)} ${time.slice(0, 5)}`
+}
+
 /** 평점 표시. 값이 없으면 '-' */
 export function formatGpa(gpa) {
   return gpa == null ? '-' : gpa.toFixed(2)

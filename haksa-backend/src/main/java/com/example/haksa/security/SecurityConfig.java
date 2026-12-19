@@ -58,6 +58,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/students/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/enrollments/*/grade").hasRole("ADMIN")
                         .requestMatchers("/api/enrollments/**").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/api/approval-requests/*/approve",
+                                "/api/approval-requests/*/reject").hasRole("ADMIN")
+                        .requestMatchers("/api/approval-requests/**").authenticated()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(handling -> handling

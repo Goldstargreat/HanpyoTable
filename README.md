@@ -38,19 +38,19 @@ utils/
   academic.js       수강 기록 + 과목 묶기, 학점 합계, 평점 계산
 components/         여러 화면에서 함께 쓰는 조각
   Alert, Modal, StatCard, BarRow, TimetableGrid, StudentPhoto,
-  BirthGenderInput, PhoneVerify, PasswordModal
+  BirthGenderInput, PhoneVerify, PasswordModal, ApprovalBadges, ApprovalRequestModal
 pages/              메뉴별 화면
-  Dashboard, Students, Courses, Enrollment, Timetable, Grades, MyGrades
+  Dashboard, Students, Courses, Enrollment, Approvals, Timetable, Grades, MyGrades
   Login.jsx + login/ (로그인, 회원가입, 아이디 찾기, 비밀번호 찾기 폼)
 ```
 
 ### 서버 (`haksa-backend/src/main/java/com/example/haksa`)
 
 ```
-web/            REST 컨트롤러 (/api/auth, /api/students, /api/courses, /api/enrollments, /api/admin)
+web/            REST 컨트롤러 (/api/auth, /api/students, /api/courses, /api/enrollments, /api/approval-requests, /api/admin)
 web/dto/        요청·응답 레코드와 입력값 검사(@Valid) 규칙
-service/        업무 규칙: 수강 신청 검사, 회원가입·본인확인, 문자 인증, 로그인 잠금
-domain/         JPA 엔티티 (Student, Course, Enrollment, AppUser, PhoneVerification)와 강의시간(LectureTime)
+service/        업무 규칙: 수강 신청 검사, 승인 요청, 회원가입·본인확인, 문자 인증, 로그인 잠금
+domain/         JPA 엔티티 (Student, Course, Enrollment, ApprovalRequest, AppUser, PhoneVerification)와 강의시간(LectureTime)
 repository/     Spring Data JPA 저장소
 security/       세션 로그인 설정, 현재 사용자, 개인정보 형식 검사, 인증번호 해시
 sms/            문자 발송 (개발용 로그 / NHN Cloud)
@@ -96,11 +96,20 @@ config/         예시 데이터·관리자 계정 생성(DataInitializer), CORS
 | 대시보드, 학생·과목 관리, 성적 입력 | ✅ | ❌ |
 | 시간표 | 모든 학생 | 본인 |
 | 수강 신청·취소 | 모든 학생 대신 | 본인 (성적 입력된 과목은 취소 불가) |
+| 승인 요청 (정원 마감·학점 초과) | 승인·거절 | 본인 요청·취소, 결과 확인 |
 | 성적 조회 | 과목별 | 본인 (내 성적) |
 
 ## 수강 신청 규칙 (서버에서 검사)
 
 재학생만 · 정원 · 최대 25학점 · 중복 신청 불가 · **같은 요일 시간이 겹치면 불가**
+
+### 예외만 승인제
+
+평소에는 신청하는 즉시 확정됩니다. **정원 마감** 또는 **최대 학점 초과**로 바로 신청할 수 없는 과목만, 학생이 사유를 적어 **승인 요청**을 보냅니다.
+
+- 학생: 수강 신청 화면에서 해당 과목의 `승인 요청` 버튼 → 사유 입력. 처리 전에는 `승인 대기`로 표시되고 취소할 수 있습니다. 결과(승인·거절, 담당자 메모)는 같은 화면의 "승인 요청 내역"에 나옵니다.
+- 관리자: `승인 요청` 메뉴(대기 건수 표시)에서 승인 또는 거절. 승인하면 정원·학점과 관계없이 바로 수강 신청이 만들어집니다.
+- 재학생이 아님, 이미 신청한 과목, 시간 겹침은 승인을 받아도 들을 수 없으므로 요청 단계에서 거절합니다. 승인할 때도 이 규칙은 다시 검사합니다.
 
 강의시간은 **교시 단위**입니다: 1교시 09:00 시작, 한 교시 = 수업 50분 + 쉬는 시간 10분 (1~13교시, 09:00~21:50). 저장 형식은 `월 13:00-15:50`(5~7교시 3시간 연강)이고, 과목 화면에서 요일 + 시작 교시 + 연강 시간 수로 입력합니다. 정시 시작·HH:50 종료가 아니면 저장되지 않습니다.
 

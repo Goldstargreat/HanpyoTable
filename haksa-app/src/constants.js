@@ -31,6 +31,13 @@ export const GRADE_POINTS = {
 /** 한 학기 최대 신청 학점 */
 export const MAX_CREDITS = 25
 
+/** 승인 요청 상태 → 화면 표시 */
+export const APPROVAL_STATUS_LABELS = {
+  PENDING: '승인 대기',
+  APPROVED: '승인',
+  REJECTED: '거절',
+}
+
 /** 학년 선택지 */
 export const YEARS = [1, 2, 3, 4]
 
