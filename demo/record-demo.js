@@ -5,7 +5,10 @@
  *
  * 준비: 백엔드(8090)·프론트(3000) 실행, 백엔드는 개발 문자 모드(haksa.sms.provider=log)
  * 실행: node demo/record-demo.js   (환경변수 PW_DIR = playwright 가 설치된 폴더)
- * 결과: demo/hanpyo-demo.webm  (mp4 변환: ffmpeg -i demo/hanpyo-demo.webm -c:v libx264 -pix_fmt yuv420p -movflags +faststart demo/hanpyo-demo.mp4)
+ * 결과: demo/hanpyo-demo.mp4 (화면 + 음성 내레이션)
+ *   - 자막마다 Windows 한국어 음성(Microsoft Heami)으로 읽은 내레이션을 넣는다. (demo/narration.js)
+ *   - mp4 를 만들려면 ffmpeg 가 필요하다: 환경변수 FFMPEG, 또는 PW_DIR 에 ffmpeg-static 설치
+ *     없으면 소리 없는 demo/hanpyo-demo.webm 만 남긴다.
  *
  * 녹화 전에 prepareData() 가 API 로 데이터를 맞춘다.
  *  - 차가을 학생이 있으면 삭제 (영상에서 새로 등록하므로)
@@ -15,8 +18,10 @@
  */
 const path = require('path')
 const fs = require('fs')
+const os = require('os')
 const req = (m) => require(path.join(process.env.PW_DIR, 'node_modules', m))
 const { chromium } = req('playwright')
+const narration = require('./narration.js')
 
 const APP = 'http://localhost:3000'
 const OUTBOX = path.join(__dirname, '..', 'haksa-backend', 'build', 'dev-sms-outbox.txt')
@@ -44,8 +49,22 @@ const SENIORS = [
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** 화면 아래 자막 */
+// 자막이 나온 시각(녹화 시작 기준 초)과 음성 파일. 녹화가 끝나면 하나의 음성 트랙으로 합친다.
+const narrationClips = []
+let recordingStartedAt = 0
+
+/**
+ * 화면 아래 자막을 띄우고 내레이션으로 읽는다.
+ * 최소 ms 동안 기다리고, 내레이션이 더 길면 다 읽을 때까지 기다린다.
+ */
 async function caption(page, text, ms = 1800) {
+  const voice = narration.synthesize(text) // 처음 나오는 문장이면 여기서 음성을 만든다 (캐시)
+  narrationClips.push({ file: voice.file, startSeconds: (Date.now() - recordingStartedAt) / 1000 })
+  await showCaption(page, text)
+  await pause(Math.max(ms, voice.seconds * 1000 + 400))
+}
+
+async function showCaption(page, text) {
   await page.evaluate((t) => {
     let el = document.getElementById('__demo_caption')
     if (!el) {
@@ -62,7 +81,6 @@ async function caption(page, text, ms = 1800) {
     el.textContent = t
     el.style.opacity = t ? '1' : '0'
   }, text)
-  await pause(ms)
 }
 
 /** 휴대폰 문자 도착 알림 (개발 문자함 파일에서 읽은 인증번호를 화면에 보여줌) */
@@ -171,6 +189,32 @@ async function logout(page) {
   await page.getByRole('button', { name: '회원가입' }).waitFor()
 }
 
+/** ffmpeg 위치: 환경변수 FFMPEG → PW_DIR 의 ffmpeg-static */
+function findFfmpeg() {
+  if (process.env.FFMPEG) return process.env.FFMPEG
+  try {
+    return req('ffmpeg-static')
+  } catch {
+    return null
+  }
+}
+
+/** 녹화한 webm 에 내레이션을 입혀 mp4 로 만든다. */
+function makeMp4WithNarration() {
+  const ffmpeg = findFfmpeg()
+  const webm = path.join(OUT_DIR, 'hanpyo-demo.webm')
+  if (!ffmpeg) {
+    console.log('ffmpeg 가 없어 mp4 를 만들지 않았습니다. (소리 없는 webm 만 저장)')
+    return
+  }
+  const audio = path.join(os.tmpdir(), 'hanpyo-narration-track.wav')
+  narration.mixToWav(narrationClips, audio)
+  const mp4 = path.join(OUT_DIR, 'hanpyo-demo.mp4')
+  narration.muxToMp4(ffmpeg, webm, audio, mp4)
+  fs.unlinkSync(webm)
+  console.log('saved', mp4, '(내레이션 ' + narrationClips.length + '개)')
+}
+
 ;(async () => {
   await prepareData()
 
@@ -180,6 +224,7 @@ async function logout(page) {
     recordVideo: { dir: OUT_DIR, size: { width: 1280, height: 800 } },
   })
   const page = await context.newPage()
+  recordingStartedAt = Date.now() // 페이지를 만들 때 영상 녹화가 시작된다.
   page.setDefaultTimeout(15000)
 
   let failed = null
@@ -323,6 +368,7 @@ async function logout(page) {
     await browser.close()
   }
   if (failed) throw failed
+  makeMp4WithNarration()
 })().catch((e) => {
   console.error(e)
   process.exit(1)

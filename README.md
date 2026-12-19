@@ -1,6 +1,6 @@
 # 한표 — 한국기술교육대학교 학사관리
 
-▶ **[시연 영상 보기 (1분 51초)](demo/hanpyo-demo.mp4)** — 관리자 학생 등록부터 회원가입·문자 인증, 수강 신청, 성적 확인까지
+▶ **[시연 영상 보기 (3분 17초, 음성 내레이션)](demo/hanpyo-demo.mp4)** — 관리자 학생 등록부터 회원가입·문자 인증, 수강 신청, 성적 확인까지
 
 | 폴더 | 내용 |
 |---|---|
@@ -144,8 +144,10 @@ config/         예시 데이터·관리자 계정 생성(DataInitializer), CORS
 
 ## 시연 영상 (`demo/`)
 
-- [`demo/hanpyo-demo.mp4`](demo/hanpyo-demo.mp4): 차가을(전기·전자·통신공학부 1학년) 예시, 약 1분 51초 — 관리자 학생 등록 → 회원가입·문자 인증 → 로그인(사이드바 학생 사진) → 전자 전공·프로그래밍 9과목(25학점) 수강 신청 → 교시 단위 시간표 → 관리자 성적 입력 → 학생 성적·평점(3.88) 확인 → 같은 학부 2·3·4학년(윤서준·한지우·오민재) 시간표·성적
-- 다시 녹화: 백엔드(개발 문자 모드)·프론트를 실행하고 `PW_DIR=<playwright 설치 폴더> node demo/record-demo.js` → `demo/hanpyo-demo.webm` 생성, mp4는 ffmpeg로 변환 (명령은 스크립트 맨 위 주석)
+- [`demo/hanpyo-demo.mp4`](demo/hanpyo-demo.mp4): 차가을(전기·전자·통신공학부 1학년) 예시, 약 3분 17초, 자막을 읽어 주는 음성 내레이션 포함 — 관리자 학생 등록 → 회원가입·문자 인증 → 로그인(사이드바 학생 사진) → 전자 전공·프로그래밍 9과목(25학점) 수강 신청 → 교시 단위 시간표 → 관리자 성적 입력 → 학생 성적·평점(3.88) 확인 → 같은 학부 2·3·4학년(윤서준·한지우·오민재) 시간표·성적
+- 다시 녹화: 백엔드(개발 문자 모드)·프론트를 실행하고 `PW_DIR=<playwright 설치 폴더> node demo/record-demo.js` → `demo/hanpyo-demo.mp4` 생성
+  - `PW_DIR` 폴더에 `playwright`, `ffmpeg-static` 을 설치해 두세요 (`npm install playwright ffmpeg-static`). ffmpeg 가 없으면 소리 없는 webm 만 남습니다.
+  - 내레이션: 자막마다 Windows 한국어 음성(Microsoft Heami)으로 읽은 소리를 넣습니다 (`demo/narration.js`). 화면은 내레이션이 끝날 때까지 기다리므로 음성과 화면이 어긋나지 않습니다. 음성 파일은 임시 폴더에 캐시되어 두 번째 실행부터 빨라집니다.
   - 녹화 전에 스크립트가 API로 데이터를 맞춥니다: 차가을 학생이 있으면 삭제하고, 선배 계정(seojun·jiwoo·minjae)이 없으면 회원가입 절차로 만듭니다.
   - 인증번호는 화면의 "개발 모드" 상자에서 읽습니다. 시연용 계정 정보는 스크립트 안에 있습니다.
   - Playwright 는 설치된 Chrome 을 쓰고, 영상 녹화용 ffmpeg 는 `npx playwright install ffmpeg` 로 받습니다.
