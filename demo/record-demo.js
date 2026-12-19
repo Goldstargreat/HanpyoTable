@@ -5,7 +5,11 @@
  *
  * 준비: 백엔드(8090)·프론트(3000) 실행, 백엔드는 개발 문자 모드(haksa.sms.provider=log)
  * 실행: node demo/record-demo.js   (환경변수 PW_DIR = playwright 가 설치된 폴더)
- * 결과: demo/hanpyo-demo.webm  (mp4 변환은 make-mp4 단계에서)
+ * 결과: demo/hanpyo-demo.webm  (mp4 변환: ffmpeg -i demo/hanpyo-demo.webm -c:v libx264 -pix_fmt yuv420p -movflags +faststart demo/hanpyo-demo.mp4)
+ *
+ * 녹화 전에 prepareData() 가 API 로 데이터를 맞춘다.
+ *  - 차가을 학생이 있으면 삭제 (영상에서 새로 등록하므로)
+ *  - 2·3·4학년 선배 계정이 없으면 회원가입 절차(문자 인증 포함)로 만든다
  *
  * 아래 값은 모두 시연용 가짜 정보입니다 (개발용 로컬 DB에만 저장).
  */
@@ -23,14 +27,19 @@ const GAEUL = {
   studentNo: '2501110312', name: '차가을', dept: '전기·전자·통신공학부', year: '1', email: 'gaeul@koreatech.ac.kr',
   username: 'gaeul', password: 'gaeul2025', birth: '060812', genderCode: '4', phone: '01020251214',
 }
-const COURSES = ['회로이론', '기초회로실험', '전자회로', '디지털논리회로', '전자기학', 'C프로그래밍', '선형대수', '대학글쓰기']
-const GRADES = { 회로이론: 'A+', 기초회로실험: 'A0', 전자회로: 'B0', 디지털논리회로: 'A0', 전자기학: 'B+', C프로그래밍: 'A0', 선형대수: 'B+', 대학글쓰기: 'A+' }
+// 예시 데이터(DataInitializer)의 차가을 수강 내역과 같다: 9과목 25학점 (최대 학점)
+const COURSES = ['회로이론', '기초회로실험', '전자회로', '디지털논리회로', '전자기학', 'C프로그래밍', '선형대수', 'Java프로그래밍', 'Python프로그래밍']
+const GRADES = {
+  회로이론: 'A+', 기초회로실험: 'A0', 전자회로: 'B0', 디지털논리회로: 'A0', 전자기학: 'B+',
+  C프로그래밍: 'A0', 선형대수: 'B+', Java프로그래밍: 'A+', Python프로그래밍: 'A0',
+}
 
 // 같은 학부 2·3·4학년 예시 학생 (README의 개발 DB 시험 계정)
+// birth·genderCode·phone 은 계정이 없을 때 회원가입에 쓰는 시연용 가짜 값
 const SENIORS = [
-  { year: 2, name: '윤서준', username: 'seojun', password: 'seojun2024' },
-  { year: 3, name: '한지우', username: 'jiwoo', password: 'jiwoo2023' },
-  { year: 4, name: '오민재', username: 'minjae', password: 'minjae2022' },
+  { year: 2, name: '윤서준', studentNo: '2401110215', username: 'seojun', password: 'seojun2024', birth: '050412', genderCode: '3', phone: '01020240215' },
+  { year: 3, name: '한지우', studentNo: '2301110128', username: 'jiwoo', password: 'jiwoo2023', birth: '040927', genderCode: '4', phone: '01020230128' },
+  { year: 4, name: '오민재', studentNo: '2201110047', username: 'minjae', password: 'minjae2022', birth: '030118', genderCode: '3', phone: '01020220047' },
 ]
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -81,10 +90,10 @@ async function type(locator, text, delay = 70) {
 }
 
 /** 발송 요청 이후 새로 들어온 문자 기다리기 */
-async function waitSms(sinceLines) {
+async function waitSms(sinceLines, phone = GAEUL.phone) {
   for (let i = 0; i < 50; i++) {
     const lines = fs.existsSync(OUTBOX) ? fs.readFileSync(OUTBOX, 'utf8').trim().split(/\r?\n/).filter(Boolean) : []
-    const fresh = lines.slice(sinceLines).filter((l) => l.includes(GAEUL.phone))
+    const fresh = lines.slice(sinceLines).filter((l) => l.includes(phone))
     if (fresh.length) return fresh[fresh.length - 1].split('\t')[2]
     await pause(200)
   }
@@ -92,6 +101,63 @@ async function waitSms(sinceLines) {
 }
 
 const lineCount = () => (fs.existsSync(OUTBOX) ? fs.readFileSync(OUTBOX, 'utf8').trim().split(/\r?\n/).filter(Boolean).length : 0)
+
+// ===== 녹화 전 데이터 준비 (브라우저 없이 API 직접 호출) =====
+
+/** 세션 쿠키를 유지하는 간단한 API 클라이언트 */
+function apiClient() {
+  let cookie = ''
+  return async (method, url, body) => {
+    const res = await fetch(APP + '/api' + url, {
+      method,
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    const setCookie = res.headers.get('set-cookie')
+    if (setCookie) cookie = setCookie.split(';')[0]
+    const text = await res.text()
+    const data = text ? JSON.parse(text) : null
+    return { status: res.status, data }
+  }
+}
+
+/** 회원가입 절차(문자 인증 포함)로 학생 계정을 만든다. */
+async function signupByApi(account) {
+  const call = apiClient()
+  const before = lineCount()
+  const sent = await call('POST', '/auth/sms/send', { phone: account.phone, purpose: 'SIGNUP' })
+  if (sent.status !== 200) throw new Error(account.username + ' 인증번호 발송 실패: ' + sent.data?.message)
+  // 개발 모드에서는 응답에 인증번호(devCode)가 실려 온다. 없으면 개발 문자함 파일에서 읽는다.
+  const code = sent.data.devCode ?? (await waitSms(before, account.phone)).match(/\[(\d{6})]/)[1]
+  const verified = await call('POST', '/auth/sms/verify', { requestId: sent.data.requestId, code })
+  const res = await call('POST', '/auth/signup', {
+    username: account.username, password: account.password, name: account.name, studentNo: account.studentNo,
+    birth: account.birth, genderCode: account.genderCode, phone: account.phone,
+    verificationToken: verified.data.verificationToken, agreePrivacy: true,
+  })
+  if (res.status !== 201) throw new Error(account.username + ' 회원가입 실패: ' + res.data?.message)
+  console.log('계정 생성:', account.username)
+}
+
+async function prepareData() {
+  const admin = apiClient()
+  const login = await admin('POST', '/auth/login', ADMIN)
+  if (login.status !== 200) throw new Error('관리자 로그인 실패: ' + login.data?.message)
+
+  // 차가을은 영상에서 새로 등록하므로, 이미 있으면 지운다. (수강 기록·계정도 함께 삭제됨)
+  const students = (await admin('GET', '/students')).data
+  const gaeul = students.find((s) => s.studentNo === GAEUL.studentNo)
+  if (gaeul) {
+    await admin('DELETE', '/students/' + gaeul.id)
+    console.log('차가을 학생 삭제 (다시 등록 장면을 위해)')
+  }
+
+  // 선배 계정이 없으면 만든다. (데이터 초기화를 하면 학생 계정은 사라진다)
+  for (const senior of SENIORS) {
+    const check = await admin('GET', '/auth/check-username?username=' + senior.username)
+    if (check.data.available) await signupByApi(senior)
+  }
+}
 
 async function login(page, username, password) {
   const form = page.locator('form')
@@ -106,6 +172,8 @@ async function logout(page) {
 }
 
 ;(async () => {
+  await prepareData()
+
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 }, locale: 'ko-KR',
@@ -157,13 +225,14 @@ async function logout(page) {
 
     await caption(page, '휴대폰 문자 인증', 400)
     await type(page.getByPlaceholder('010-1234-5678'), GAEUL.phone)
-    const before = lineCount()
     await page.getByRole('button', { name: '인증번호 받기' }).click()
-    const sms = await waitSms(before)
+    // 개발 모드에서는 화면의 "개발 모드" 상자에 인증번호가 표시된다.
+    // (백엔드 실행 폴더에 따라 개발 문자함 파일 위치가 달라질 수 있어 화면에서 읽는다)
+    const code = (await page.locator('.dev-code b').textContent()).trim()
+    const sms = '[한표] 인증번호 [' + code + ']를 입력해 주세요. (3분 이내)'
     await pause(800)
     await smsToast(page, sms)
     await caption(page, '문자로 받은 6자리 인증번호 (3분 안에 입력, 5회 틀리면 무효)', 1800)
-    const code = sms.match(/\[(\d{6})]/)[1]
     await type(page.getByPlaceholder('인증번호 6자리'), code, 120)
     await page.getByRole('button', { name: '확인', exact: true }).click()
     await page.getByText('✓ 휴대폰 인증 완료').waitFor()
@@ -185,7 +254,7 @@ async function logout(page) {
 
     await page.getByRole('button', { name: /수강 신청/ }).first().click()
     await pause(800)
-    await caption(page, '④ 수강 신청 — 전자 전공 과목 위주로 21학점 (최대 학점)', 1500)
+    await caption(page, '④ 수강 신청 — 전자 전공과 프로그래밍 과목 25학점 (최대 학점)', 1500)
     for (const name of COURSES) {
       const row = page.getByRole('row', { name: new RegExp('^' + name + '\\s*[A-Z]{3}\\d{3}') })
       await row.scrollIntoViewIfNeeded()
