@@ -57,7 +57,7 @@ function MainLayout() {
         </div>
 
         <div className="userbox">
-          {!isAdmin && <StudentPhoto studentNo={me.username} name={me.name} size={56} />}
+          {!isAdmin && <StudentPhoto studentNo={me.studentNo} name={me.name} size={56} />}
           <div className="user-name">{me.name}</div>
           <div className="user-meta">{isAdmin ? '관리자' : `학생 · ${me.username}`}</div>
           <div className="user-actions">

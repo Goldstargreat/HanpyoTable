@@ -74,7 +74,7 @@ public class AuthController {
         accountService.clearLoginFailures(username);
 
         saveToNewSession(authentication, request, response);
-        return MeResponse.from((LoginUser) authentication.getPrincipal());
+        return accountService.toMeResponse((LoginUser) authentication.getPrincipal());
     }
 
     /**
@@ -95,7 +95,7 @@ public class AuthController {
 
     @GetMapping("/me")
     public MeResponse me() {
-        return MeResponse.from(CurrentUser.get());
+        return accountService.toMeResponse(CurrentUser.get());
     }
 
     @PostMapping("/logout")

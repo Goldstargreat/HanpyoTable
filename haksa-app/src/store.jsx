@@ -67,7 +67,7 @@ function sendAction(action) {
 const StoreContext = createContext(null)
 
 export function StoreProvider({ children }) {
-  // 로그인 사용자 { username, role, name, studentId }
+  // 로그인 사용자 { username, role, name, studentId, studentNo }
   // undefined = 아직 확인 중, null = 로그인 안 됨
   const [me, setMe] = useState(undefined)
   const [data, setData] = useState(EMPTY_DATA)

@@ -6,9 +6,11 @@ import com.example.haksa.domain.Student;
 import com.example.haksa.exception.BusinessException;
 import com.example.haksa.repository.AppUserRepository;
 import com.example.haksa.repository.StudentRepository;
+import com.example.haksa.security.LoginUser;
 import com.example.haksa.security.PersonalInfo;
 import com.example.haksa.web.dto.FindIdRequest;
 import com.example.haksa.web.dto.FindIdResponse;
+import com.example.haksa.web.dto.MeResponse;
 import com.example.haksa.web.dto.ResetPasswordRequest;
 import com.example.haksa.web.dto.SignupRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -82,6 +84,17 @@ public class AccountService {
         user.setPersonalInfo(birthDate, request.genderCode(), phone);
         appUserRepository.save(user);
         phoneVerificationService.consume(request.verificationToken());
+    }
+
+    /** 로그인 사용자 정보. 학생 계정이면 학번도 함께 담는다. (화면의 학생 사진 파일 이름에 쓴다) */
+    public MeResponse toMeResponse(LoginUser user) {
+        String studentNo = null;
+        if (user.getStudentId() != null) {
+            studentNo = studentRepository.findById(user.getStudentId())
+                    .map(Student::getStudentNo)
+                    .orElse(null);
+        }
+        return MeResponse.from(user, studentNo);
     }
 
     public boolean isUsernameAvailable(String username) {
